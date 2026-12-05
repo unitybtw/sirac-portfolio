@@ -80,7 +80,7 @@
 /* Asymmetric 2-Column Grid Layout */
 .arcade-portal-grid {
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   gap: 3rem;
   align-items: center;
   position: relative;
@@ -93,6 +93,8 @@
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
+  min-width: 0;
+  width: 100%;
 }
 
 .arcade-portal-kicker {
@@ -249,20 +251,74 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
+  .arcade-portal-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.35rem;
+  }
   .arcade-portal-card {
-    padding: 1.75rem 1.25rem;
+    padding: 20px 16px;
+    border-radius: 12px;
+  }
+  .arcade-portal-kicker {
+    margin-bottom: 0.5rem;
+    font-size: 0.68rem;
   }
   .arcade-portal-title {
-    font-size: 1.85rem;
+    font-size: 1.55rem;
+  }
+  .arcade-portal-subtitle {
+    font-size: 0.88rem;
+    line-height: 1.55;
+    margin-bottom: 0.95rem;
+    max-width: 100%;
+  }
+  .arcade-portal-chips {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    gap: 8px;
+    margin-bottom: 1.1rem;
+    padding-bottom: 2px;
+  }
+  .arcade-portal-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .arcade-portal-chip {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    min-height: 44px;
+    padding: 0 13px;
+    border-radius: 8px;
+    white-space: nowrap;
   }
   .arcade-portal-actions {
     width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
   }
   .arcade-portal-actions .btn-primary,
   .arcade-portal-actions .btn-outline {
-    flex: 1;
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 8px;
     justify-content: center;
+    white-space: nowrap;
+    font-size: 0.82rem;
+  }
+  .arcade-portal-visual {
+    justify-content: center;
+    padding-top: 0.25rem;
+  }
+  .retro-arcade-scene {
+    max-width: 210px;
+    margin: 0 auto;
   }
 }
 
@@ -812,17 +868,11 @@
    8. MOBİL & ERİŞİLEBİLİRLİK UYARLAMALARI
 ─────────────────────────────────────────────────────────────────── */
 @media (max-width: 860px) {
-  .arcade-portal-card {
-    padding: 2.5rem 1.5rem;
-  }
-  .arcade-portal-title {
-    font-size: 1.85rem;
-  }
   .arcade-leaderboard-layout {
     grid-template-columns: 1fr;
   }
   .arcade-modal-header {
-    padding: 0.75rem 1rem;
+    padding: max(0.75rem, env(safe-area-inset-top)) 1rem 0.75rem;
   }
   .arcade-modal-header-inner {
     flex-wrap: wrap;
@@ -830,12 +880,13 @@
   }
   .arcade-search-input {
     width: 160px;
+    font-size: 16px;
   }
   .arcade-search-input:focus {
     width: 190px;
   }
   .arcade-modal-body {
-    padding: 1.25rem 1rem 3rem;
+    padding: 1.15rem 1rem max(2.25rem, env(safe-area-inset-bottom));
   }
   .arcade-games-grid {
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -854,7 +905,7 @@
 
 @media (max-width: 520px) {
   .arcade-portal-chips {
-    display: none;
+    display: flex;
   }
   .arcade-header-brand h2 {
     display: none;
@@ -863,6 +914,7 @@
     gap: 6px;
   }
   .arcade-tab-item {
+    min-height: 44px;
     padding: 0.45rem 0.85rem;
     font-size: 0.78rem;
   }
@@ -901,7 +953,7 @@
   .arcade-catalog-intro h2 { font-size:1.65rem; }
   .arcade-result-count { padding-top:6px; }
   .arcade-tab-bar { gap:22px; flex-wrap:nowrap; }
-  .arcade-tab-item { padding:12px 0; }
+  .arcade-tab-item { min-height:44px; padding:10px 0; display:inline-flex; align-items:center; }
   .arcade-games-grid { grid-template-columns:1fr; gap:10px; }
   .arcade-card-number { margin-bottom:12px; }
   .arcade-card-content { margin-bottom:18px; }

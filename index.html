@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="color-scheme" content="light dark" />
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Siraç Göktuğ Şimşek | Game Developer &amp; Software Engineer</title>
 
   <!-- Decide the first paint before React or the crew assets can appear. -->
@@ -20,7 +20,8 @@
       } catch { /* Storage can be unavailable in private/embedded contexts. */ }
       const type = performance.getEntriesByType('navigation')[0]?.type;
       const home = !location.hash || ['#home', '#hero'].includes(location.hash);
-      const intro = !seen && home && type !== 'reload' && type !== 'back_forward' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const desktop = !matchMedia('(max-width: 768px)').matches;
+      const intro = desktop && !seen && home && type !== 'reload' && type !== 'back_forward' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       root.dataset.intro = intro ? 'pending' : 'skip';
       root.dataset.enterMotion = type === 'reload' || type === 'back_forward' || !home ? 'off' : 'on';
       if (intro) {
@@ -221,6 +222,19 @@
             "position": 2,
             "item": {
               "@type": "VideoGame",
+              "name": "A.M.I.R. — Case: Found Nothing",
+              "gamePlatform": ["PC"],
+              "genre": ["Mystery", "Puzzle"],
+              "description": "Stylized 3D noir detective puzzle created for IKU Halloween Jam '26 in Unity. Inspect ordinary rooms, narrow the camera frame around innocent details to stage suspicious evidence, and submit a 3-photo dossier.",
+              "url": "https://unitybtw.itch.io/amir",
+              "author": { "@id": "https://unitybtw.github.io/sirac-portfolio/#person" }
+            }
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "item": {
+              "@type": "VideoGame",
               "name": "Legend of the Three Masks",
               "gamePlatform": ["PC", "WebGL"],
               "genre": ["3D Adventure", "Puzzle"],
@@ -231,7 +245,7 @@
           },
           {
             "@type": "ListItem",
-            "position": 3,
+            "position": 4,
             "item": {
               "@type": "SoftwareApplication",
               "name": "Signal: Audio Feedback Utility",
@@ -244,7 +258,7 @@
           },
           {
             "@type": "ListItem",
-            "position": 4,
+            "position": 5,
             "item": {
               "@type": "SoftwareApplication",
               "name": "Aether Command",

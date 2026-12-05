@@ -534,67 +534,80 @@ button:focus-visible {
 @media (max-width: 768px) {
   .app-container > section.portfolio-section,
   .app-container > section#projects {
-    padding-top: 48px;
-    scroll-margin-top: 72px;
+    padding-top: 38px;
+    scroll-margin-top: 64px;
   }
   .portfolio-section-heading {
-    grid-template-columns: 26px minmax(0, 1fr);
+    grid-template-columns: 24px minmax(0, 1fr);
     gap: 10px;
-    margin-bottom: 22px;
-    padding-top: 16px;
+    margin-bottom: 18px;
+    padding-top: 14px;
   }
   .portfolio-section-heading .section-title {
-    font-size: 26px;
+    font-size: 24px;
   }
   .portfolio-section-heading .section-subtitle {
-    font-size: 13.5px;
+    font-size: 13px;
   }
   .about-editorial {
     grid-template-columns: 1fr;
-    gap: 18px;
+    gap: 14px;
     padding-left: 0;
   }
   .about-intro h3 {
-    font-size: 23px;
-    margin-bottom: 10px;
+    font-size: 21px;
+    margin-bottom: 8px;
   }
   .about-narrative {
     font-size: 14px;
-    line-height: 1.7;
+    line-height: 1.65;
+  }
+  .about-narrative p + p {
+    margin-top: 10px;
   }
   .about-facts {
-    margin: 20px 0 0;
-    grid-template-columns: 1fr;
-    gap: 0;
-    padding-top: 0;
+    margin: 16px 0 0;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 16px;
+    padding-top: 14px;
   }
   .about-facts > div {
-    padding: 14px 0;
+    padding: 0 0 10px;
     border-bottom: 1px solid var(--portfolio-rule);
+  }
+  .about-facts > div:last-child {
+    grid-column: 1 / -1;
   }
   .capability-grid {
     grid-template-columns: 1fr;
+    border-radius: 10px;
   }
   .capability {
-    padding: 20px 18px;
+    padding: 15px 16px;
   }
   .capability + .capability {
     border-left: 0;
     border-top: 1px solid var(--portfolio-rule);
   }
   .capability-top {
-    margin-bottom: 14px;
+    margin-bottom: 8px;
   }
   .capability h3 {
-    font-size: 18.5px;
+    font-size: 17px;
+    margin-bottom: 6px;
   }
   .capability p {
-    font-size: 13.5px;
-    margin-bottom: 14px;
+    font-size: 13px;
+    line-height: 1.55;
+    margin-bottom: 10px;
+  }
+  .capability li {
+    padding: 4px 10px;
+    font-size: 11px;
   }
   .selected-work {
     grid-template-columns: 1fr;
-    gap: 16px;
+    gap: 14px;
   }
   .work-row-featured {
     grid-template-columns: 1fr;
@@ -606,54 +619,65 @@ button:focus-visible {
     object-fit: cover;
   }
   .work-copy {
-    padding: 18px;
+    padding: 16px;
   }
   .work-copy h3 {
-    font-size: 21px;
+    font-size: 19.5px;
+    margin-bottom: 8px;
   }
   .work-meta {
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     font-size: 10px;
   }
   .work-copy p {
     font-size: 13.5px;
-    margin-bottom: 16px;
+    line-height: 1.62;
+    margin-bottom: 14px;
   }
   .work-bottom {
     align-items: center;
-    padding-top: 12px;
+    padding-top: 10px;
+  }
+  .work-bottom .portfolio-text-link {
+    min-height: 44px;
+    padding-inline: 2px;
   }
   .engineering-note summary {
     grid-template-columns: minmax(0, 1fr) 24px;
-    gap: 8px 12px;
-    padding: 18px 0;
-    min-height: 0;
+    gap: 6px 12px;
+    padding: 14px 0;
+    min-height: 56px;
   }
   .note-category {
     grid-column: 1 / -1;
   }
   .note-heading strong {
-    font-size: 19px;
+    font-size: 18px;
   }
   .note-heading > span {
     font-size: 13px;
   }
   .note-detail {
-    margin: 0 0 18px;
+    margin: 0 0 14px;
   }
   .portfolio-contact {
-    margin-top: 48px;
-    padding-top: 32px;
+    margin-top: 40px;
+    padding-top: 28px;
   }
   .portfolio-contact .contact-grid {
     grid-template-columns: 1fr;
-    gap: 28px;
+    gap: 22px;
   }
   .contact-editorial .section-title {
-    font-size: 32px;
+    font-size: 28px;
+  }
+  .contact-social-links a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
   }
   .portfolio-contact .contact-form-container {
-    padding: 18px;
+    padding: 16px;
   }
 }
 

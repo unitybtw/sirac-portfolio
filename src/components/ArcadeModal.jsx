@@ -9,6 +9,7 @@ import {
 import { scoreRecordKey } from '../utils/arcadeSecurity';
 import { playClick, playHover, playSuccess } from '../soundEffects';
 import { gamesList, getGameCategory, RANDOM_PREFIXES, RANDOM_SUFFIXES } from '../gamesData';
+import '../arcade.css';
 
 const FIREBASE_DB = 'https://sirac-portfolio-default-rtdb.europe-west1.firebasedatabase.app';
 

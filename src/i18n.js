@@ -174,6 +174,8 @@ const resources = {
             "games": {
                 "nova_title": "Nova Browser",
                 "nova_desc": "An open-source desktop browser for developers built with Electron, React, TypeScript, and Vite. Features a native Model Context Protocol (MCP) server, on-device WebGPU execution, zero-knowledge E2EE multi-device sync, Chrome extension support, and dual-view split screen.",
+                "amir_title": "A.M.I.R. — Case: Found Nothing",
+                "amir_desc": "Stylized 3D noir mystery puzzle built in Unity for IKU Halloween Jam '26. Inspect five lived-in rooms, narrow the camera frame around innocent details to stage suspicious evidence, wait for physical prints, and submit your 3-photo dossier.",
                 "m_title": "Legend of the Three Masks",
                 "m_desc": "3D adventure game published on Itch.io. Explore levels, find ancient masks, and solve environmental puzzles. Developed in Unity and C#.",
                 "signal_title": "Signal: Audio Feedback Utility",
@@ -352,6 +354,8 @@ const resources = {
             "games": {
                 "nova_title": "Nova Browser",
                 "nova_desc": "Geliştiriciler için Electron, React, TypeScript ve Vite ile geliştirilmiş açık kaynaklı masaüstü web tarayıcısı. Dahili Model Context Protocol (MCP) sunucusu, cihaz üzerinde WebGPU yapay zeka çalıştırma, sıfır-bilgi (E2EE) cihazlar arası bulut senkronizasyonu, Chrome eklenti desteği ve çift ekran bölünmüş görünüm sunar.",
+                "amir_title": "A.M.I.R. — Case: Found Nothing",
+                "amir_desc": "IKU Halloween Jam '26 için Unity ile geliştirilen stilize 3D noir gizem oyunu. Beş farklı odayı araştır, analog kamerayla masum ayrıntıları şüpheli görünecek şekilde kadrajla ve üç karelik delil dosyanı sun.",
                 "m_title": "Legend of the Three Masks",
                 "m_desc": "Itch.io üzerinde yayınlanmış 3D macera oyunu. Bölümleri keşfet, antik maskeleri bul ve bulmacaları çöz. Unity ve C# ile geliştirildi.",
                 "signal_title": "Signal: Tuş Sesi Geri Bildirimi",

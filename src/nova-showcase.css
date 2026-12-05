@@ -217,58 +217,115 @@
   text-underline-offset: 4px;
 }
 
+.nova-mobile-pager {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .nova-showcase {
-    padding: 20px 16px;
+    padding: 18px 14px;
     border-radius: 12px;
   }
   .nova-header-grid {
-    gap: 20px;
-    padding-bottom: 22px;
+    gap: 16px;
+    padding-bottom: 18px;
   }
   .nova-brand-row {
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
   .nova-icon-mark {
-    width: 44px;
-    height: 44px;
+    width: 42px;
+    height: 42px;
     border-radius: 10px;
   }
   .nova-lead {
-    font-size: 14px;
+    font-size: 13.5px;
+    line-height: 1.6;
   }
   .nova-actions {
     width: 100%;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    gap: 8px;
   }
   .nova-btn-download,
   .nova-btn-source {
     width: 100%;
+    min-height: 44px;
     padding: 0 12px;
     font-size: 13px;
   }
   .nova-showcase-body {
-    padding-top: 18px;
-  }
-  .nova-tabs-row {
-    grid-template-columns: 1fr;
-    gap: 6px;
-    margin-bottom: 14px;
-  }
-  .nova-tab-btn {
-    justify-content: flex-start;
-    padding: 10px 14px;
-    text-align: left;
-    font-size: 12.5px;
-  }
-  .nova-caption-bar {
-    gap: 12px;
     padding-top: 14px;
   }
+  .nova-tabs-row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 2px;
+  }
+  .nova-tabs-row::-webkit-scrollbar {
+    display: none;
+  }
+  .nova-tab-btn {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    justify-content: center;
+    white-space: nowrap;
+    min-height: 44px;
+    padding: 8px 14px;
+    text-align: center;
+    font-size: 12px;
+  }
+  .nova-screenshot-frame {
+    touch-action: pan-y;
+    aspect-ratio: 16 / 10;
+  }
+  .nova-mobile-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+  }
+  .nova-pager-btn {
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: #f4f4f5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .nova-pager-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .nova-pager-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    transition: width 0.2s ease, background-color 0.2s ease;
+  }
+  .nova-pager-dot.is-active {
+    width: 18px;
+    background: #ffffff;
+  }
+  .nova-caption-bar {
+    gap: 10px;
+    padding-top: 10px;
+  }
   .nova-caption-copy h3 {
-    font-size: 16px;
+    font-size: 15.5px;
   }
   .nova-caption-copy p {
     font-size: 13px;

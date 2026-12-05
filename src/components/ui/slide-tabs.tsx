@@ -1,6 +1,6 @@
 import React, { useRef, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Home, User, FolderGit2, Activity, Gamepad2, Mail, Sun, Moon, Download, Menu, X } from "lucide-react";
+import { Home, User, FolderGit2, Activity, Gamepad2, Mail, Sun, Moon, Download } from "lucide-react";
 
 export interface TabItem {
   id: string;
@@ -147,6 +147,7 @@ export const SlideTabs: React.FC<SlideTabsProps> = ({
               href={tab.href}
               onClick={() => handleTabClick(tab)}
               className={`slide-tab-link ${isActive ? 'is-active' : ''}`}
+              aria-current={isActive ? "location" : undefined}
             >
               {showIcons && <span className="slide-tab-icon" style={{ opacity: 0.85, display: "flex" }}>{tab.icon}</span>}
               <span className="slide-tab-label">{tab.label}</span>
@@ -181,39 +182,16 @@ export const SlideNavbar: React.FC<SlideNavbarProps> = ({
   lang = "tr",
   onToggleLang,
 }) => {
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  // Close mobile drawer on escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileOpen(false);
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
-  // Prevent body scroll when mobile menu is open
-  useEffect(() => {
-    if (mobileOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [mobileOpen]);
-
   const tabs: TabItem[] = [
-    { id: "hero", href: "#hero", label: lang === "tr" ? "Giriş" : "Home", icon: <Home size={14} /> },
-    { id: "about", href: "#about", label: lang === "tr" ? "Hakkımda" : "About", icon: <User size={14} /> },
-    { id: "projects", href: "#projects", label: lang === "tr" ? "Projeler" : "Projects", icon: <FolderGit2 size={14} /> },
-    { id: "github-activity", href: "#github-activity", label: lang === "tr" ? "Katkılar" : "Activity", icon: <Activity size={14} /> },
-    { id: "arcade", href: "#arcade", label: "Arcade", icon: <Gamepad2 size={14} /> },
-    { id: "contact", href: "#contact", label: lang === "tr" ? "İletişim" : "Contact", icon: <Mail size={14} /> },
+    { id: "hero", href: "#hero", label: lang === "tr" ? "Giriş" : "Home", icon: <Home size={15} /> },
+    { id: "about", href: "#about", label: lang === "tr" ? "Hakkımda" : "About", icon: <User size={15} /> },
+    { id: "projects", href: "#projects", label: lang === "tr" ? "Projeler" : "Projects", icon: <FolderGit2 size={15} /> },
+    { id: "github-activity", href: "#github-activity", label: lang === "tr" ? "Katkılar" : "Activity", icon: <Activity size={15} /> },
+    { id: "arcade", href: "#arcade", label: "Arcade", icon: <Gamepad2 size={15} /> },
+    { id: "contact", href: "#contact", label: lang === "tr" ? "İletişim" : "Contact", icon: <Mail size={15} /> },
   ];
 
-  const mobileTabs = tabs.filter(t => t.id !== "arcade");
+  const currentTabId = activeSection || "hero";
 
   return (
     <>
@@ -329,13 +307,10 @@ export const SlideNavbar: React.FC<SlideNavbarProps> = ({
         </div>
       </motion.header>
 
-      {/* ── Mobile Top Header & Hamburger Navigation (< 769px) ── */}
+      {/* ── Mobile Compact Top Utility Header (< 769px) ── */}
       <header className="mobile-nav-header" data-ascii-target="navbar">
-        <a
-          href="#hero"
-          className="mobile-brand"
-          onClick={() => setMobileOpen(false)}
-        >
+        <a href="#hero" className="mobile-brand">
+          <span className="mobile-brand-dot" aria-hidden="true" />
           <span className="mobile-brand-title">SİRAÇ ŞİMŞEK</span>
         </a>
 
@@ -346,7 +321,7 @@ export const SlideNavbar: React.FC<SlideNavbarProps> = ({
               onClick={onToggleLang}
               className="mobile-action-pill"
               title={lang === "tr" ? "Switch to English" : "Türkçe'ye Geç"}
-              aria-label="Toggle language"
+              aria-label={lang === "tr" ? "Switch language to English" : "Dili Türkçe yap"}
             >
               {lang === "tr" ? "EN" : "TR"}
             </button>
@@ -357,108 +332,59 @@ export const SlideNavbar: React.FC<SlideNavbarProps> = ({
               type="button"
               onClick={onToggleTheme}
               className="mobile-action-icon-btn"
-              title={theme === "light" ? "Dark Mode" : "Light Mode"}
-              aria-label="Toggle theme"
+              title={theme === "light" ? (lang === "tr" ? "Karanlık Mod" : "Dark Mode") : (lang === "tr" ? "Aydınlık Mod" : "Light Mode")}
+              aria-label={theme === "light" ? "Dark Mode" : "Light Mode"}
             >
-              {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
+              {theme === "light" ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => setMobileOpen(!mobileOpen)}
-            className={`mobile-hamburger-btn ${mobileOpen ? "is-open" : ""}`}
-            aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileOpen}
+          <a
+            href={`${import.meta.env.BASE_URL}cv.pdf`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mobile-action-cv-btn"
+            title={lang === "tr" ? "CV İndir (PDF)" : "Download CV (PDF)"}
+            aria-label={lang === "tr" ? "CV İndir" : "Download CV"}
           >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={mobileOpen ? "close" : "menu"}
-                initial={{ rotate: -90, opacity: 0 }}
-                animate={{ rotate: 0, opacity: 1 }}
-                exit={{ rotate: 90, opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                style={{ display: "flex", alignItems: "center", justifyContent: "center" }}
-              >
-                {mobileOpen ? <X size={18} /> : <Menu size={18} />}
-              </motion.div>
-            </AnimatePresence>
-          </button>
+            <Download size={14} aria-hidden="true" />
+            <span>CV</span>
+          </a>
         </div>
       </header>
 
-      {/* ── Mobile Drawer Sheet & Backdrop ── */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <>
-            <motion.div
-              className="mobile-menu-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.22 }}
-              onClick={() => setMobileOpen(false)}
-            />
-
-            <motion.div
-              className="mobile-menu-drawer"
-              initial={{ y: -20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: -20, opacity: 0 }}
-              transition={{ type: "spring", damping: 28, stiffness: 320 }}
-            >
-              <div className="mobile-drawer-top">
-                <span className="mobile-drawer-section-label">
-                  {lang === "tr" ? "GEZİNME" : "NAVIGATION"}
-                </span>
-                <span className="mobile-drawer-status-chip">
-                  <span className="live-status-dot" />
-                  <span>İstanbul, TR</span>
-                </span>
-              </div>
-
-              <nav className="mobile-drawer-nav">
-                <ul className="mobile-drawer-list">
-                  {mobileTabs.map((tab, idx) => {
-                    const isActive = activeSection === tab.id;
-                    return (
-                      <motion.li
-                        key={tab.id}
-                        initial={{ opacity: 0, x: -14 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.2, delay: idx * 0.035 }}
-                      >
-                        <a
-                          href={tab.href}
-                          className={`mobile-drawer-item ${isActive ? "is-active" : ""}`}
-                          onClick={() => setMobileOpen(false)}
-                        >
-                          <span className="mobile-drawer-item-icon">{tab.icon}</span>
-                          <span className="mobile-drawer-item-label">{tab.label}</span>
-                          {isActive && <span className="mobile-drawer-active-dot" />}
-                        </a>
-                      </motion.li>
-                    );
-                  })}
-                </ul>
-              </nav>
-
-              <div className="mobile-drawer-actions">
+      {/* ── Mobile Floating Bottom Dock Bar (< 769px) ── */}
+      <nav
+        className="mobile-bottom-dock"
+        aria-label={lang === "tr" ? "Mobil gezinme" : "Mobile navigation"}
+      >
+        <ul className="mobile-bottom-dock-list">
+          {tabs.map((tab) => {
+            const isActive = currentTabId === tab.id;
+            return (
+              <li key={tab.id} className="mobile-bottom-dock-slot">
                 <a
-                  href={`${import.meta.env.BASE_URL}cv.pdf`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mobile-drawer-cv-cta"
-                  onClick={() => setMobileOpen(false)}
+                  href={tab.href}
+                  className={`mobile-dock-item ${isActive ? "is-active" : ""}`}
+                  aria-current={isActive ? "location" : undefined}
                 >
-                  <Download size={15} />
-                  <span>{lang === "tr" ? "Özgeçmişi İndir (PDF)" : "Download CV (PDF)"}</span>
+                  {isActive && (
+                    <motion.span
+                      layoutId="mobile-dock-active-pill"
+                      className="mobile-dock-pill"
+                      transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                    />
+                  )}
+                  <span className="mobile-dock-icon" aria-hidden="true">
+                    {tab.icon}
+                  </span>
+                  <span className="mobile-dock-label">{tab.label}</span>
                 </a>
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
     </>
   );
 };

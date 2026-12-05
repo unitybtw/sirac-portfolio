@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowUpRight, ArrowDown } from 'lucide-react';
+import { ArrowUpRight, ArrowDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import './nova-showcase.css';
 
 const VIEWS = [
@@ -40,8 +40,20 @@ export default function NovaBrowserShowcase() {
   const { i18n } = useTranslation();
   const tr = i18n.language.startsWith('tr');
   const [active, setActive] = useState(0);
+  const touchStartX = useRef(null);
   const current = VIEWS[active];
   const baseUrl = import.meta.env.BASE_URL;
+
+  const handleTouchStart = (e) => {
+    touchStartX.current = e.changedTouches?.[0]?.clientX ?? null;
+  };
+  const handleTouchEnd = (e) => {
+    if (touchStartX.current === null) return;
+    const deltaX = (e.changedTouches?.[0]?.clientX ?? 0) - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(deltaX) < 42) return;
+    setActive((prev) => (deltaX < 0 ? (prev + 1) % VIEWS.length : (prev - 1 + VIEWS.length) % VIEWS.length));
+  };
 
   return (
     <div className="nova-showcase">
@@ -114,7 +126,11 @@ export default function NovaBrowserShowcase() {
         </div>
 
         <div className="nova-preview-layout">
-          <div className="nova-screenshot-frame">
+          <div
+            className="nova-screenshot-frame"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+          >
             <img
               src={`${baseUrl}assets/nova/${current.image}`}
               alt={tr ? current.trTitle : current.enTitle}
@@ -124,6 +140,30 @@ export default function NovaBrowserShowcase() {
               loading="lazy"
               decoding="async"
             />
+          </div>
+
+          <div className="nova-mobile-pager">
+            <button
+              type="button"
+              className="nova-pager-btn"
+              onClick={() => setActive((prev) => (prev - 1 + VIEWS.length) % VIEWS.length)}
+              aria-label={tr ? 'Önceki görünüm' : 'Previous view'}
+            >
+              <ChevronLeft size={16} aria-hidden="true" />
+            </button>
+            <div className="nova-pager-dots" aria-hidden="true">
+              {VIEWS.map((view, idx) => (
+                <span key={view.id} className={`nova-pager-dot ${active === idx ? 'is-active' : ''}`} />
+              ))}
+            </div>
+            <button
+              type="button"
+              className="nova-pager-btn"
+              onClick={() => setActive((prev) => (prev + 1) % VIEWS.length)}
+              aria-label={tr ? 'Sonraki görünüm' : 'Next view'}
+            >
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
           </div>
 
           <div className="nova-caption-bar" aria-live="polite">

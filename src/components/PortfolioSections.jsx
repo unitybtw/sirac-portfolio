@@ -102,6 +102,18 @@ export function ProjectsSection() {
   const tr = i18n.language.startsWith('tr');
   const projects = [
     {
+      id: 'amir',
+      title: t('games.amir_title'),
+      description: t('games.amir_desc'),
+      type: tr ? 'IKU Halloween Jam ’26 · Windows' : 'IKU Halloween Jam ’26 · Windows',
+      stack: 'Unity · C# · URP · Analog Camera',
+      url: 'https://unitybtw.itch.io/amir',
+      link: tr ? 'Oyunu incele' : 'View on itch.io',
+      image: `${import.meta.env.BASE_URL}assets/amir.webp`,
+      imageWidth: 1376,
+      imageHeight: 753,
+    },
+    {
       id: 'masks',
       title: t('games.m_title'),
       description: t('games.m_desc'),
@@ -110,6 +122,8 @@ export function ProjectsSection() {
       url: 'https://unitybtw.itch.io/legend-of-the-three-masks',
       link: tr ? 'Oyunu incele' : 'Explore game',
       image: `${import.meta.env.BASE_URL}assets/masks.webp`,
+      imageWidth: 1376,
+      imageHeight: 768,
     },
     {
       id: 'signal',
@@ -136,11 +150,11 @@ export function ProjectsSection() {
     <section id="other-projects" className="portfolio-section">
       <SectionHeading index="04" title={t('archives_title')} subtitle={t('archives_subtitle')} />
       <div className="selected-work">
-        {projects.map(({ id, title, description, type, stack, url, link, image, icon: Icon }, index) => (
-          <article key={id} className={`work-row ${image ? 'work-row-featured' : ''}`} data-motion data-motion-order={index === 2 ? 1 : 0}>
+        {projects.map(({ id, title, description, type, stack, url, link, image, imageWidth, imageHeight, icon: Icon }, index) => (
+          <article key={id} className={`work-row ${image ? 'work-row-featured' : ''}`} data-motion data-motion-order={index === 3 ? 1 : 0}>
             {image && (
               <a href={url} target="_blank" rel="noopener noreferrer" className="work-image-link" aria-label={title}>
-                <img src={image} alt={title} loading="lazy" decoding="async" width="1376" height="768" />
+                <img src={image} alt={title} loading="lazy" decoding="async" width={imageWidth} height={imageHeight} />
               </a>
             )}
             <div className="work-copy">

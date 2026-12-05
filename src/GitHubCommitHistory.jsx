@@ -79,12 +79,21 @@ export default function GitHubCommitHistory() {
   );
   const contributions = useMemo(() => currentYearData.contributions || [], [currentYearData]);
 
-  const totalCount = useMemo(() => {
-    if (!allData) return selectedYear === 'last' ? 3101 : 0;
-    if (selectedYear === 'last') {
-      return currentYearData.total?.lastYear || contributions.reduce((a, b) => a + b.count, 0);
+  const { totalCount, activeDaysCount, peakCount } = useMemo(() => {
+    let active = 0;
+    let peak = 0;
+    let sum = 0;
+    for (const day of contributions) {
+      if (day.count > 0) active += 1;
+      if (day.count > peak) peak = day.count;
+      sum += day.count;
     }
-    return currentYearData.total?.[selectedYear] || contributions.reduce((a, b) => a + b.count, 0);
+    const resolvedTotal = !allData
+      ? (selectedYear === 'last' ? 3101 : 0)
+      : selectedYear === 'last'
+        ? (currentYearData.total?.lastYear || sum)
+        : (currentYearData.total?.[selectedYear] || sum);
+    return { totalCount: resolvedTotal, activeDaysCount: active, peakCount: peak };
   }, [allData, currentYearData, selectedYear, contributions]);
 
   const { weeks, monthLabels } = useMemo(() => {
@@ -136,6 +145,21 @@ export default function GitHubCommitHistory() {
     return map;
   }, [contributions]);
 
+  const showCellTooltip = (el) => {
+    const day = dayByDate.get(el.dataset.date);
+    if (!day) return;
+    const rect = el.getBoundingClientRect();
+    const parentRect = containerRef.current?.getBoundingClientRect();
+    const scrollLeft = containerRef.current?.scrollLeft || 0;
+    if (parentRect) {
+      setTooltipPos({
+        x: rect.left - parentRect.left + scrollLeft + rect.width / 2,
+        y: rect.top - parentRect.top - 10,
+      });
+    }
+    setHoveredDay((prev) => (prev?.date === day.date ? prev : day));
+  };
+
   const hoverRaf = useRef(0);
   const handleGridOver = (e) => {
     const t = e.target?.closest?.('.gh-day');
@@ -143,19 +167,16 @@ export default function GitHubCommitHistory() {
     if (hoverRaf.current) return;
     hoverRaf.current = requestAnimationFrame(() => {
       hoverRaf.current = 0;
-      const day = dayByDate.get(t.dataset.date);
-      if (!day) return;
-      const rect = t.getBoundingClientRect();
-      const parentRect = containerRef.current?.getBoundingClientRect();
-      const scrollLeft = containerRef.current?.scrollLeft || 0;
-      if (parentRect) {
-        setTooltipPos({
-          x: rect.left - parentRect.left + scrollLeft + rect.width / 2,
-          y: rect.top - parentRect.top - 10,
-        });
-      }
-      setHoveredDay((prev) => (prev?.date === day.date ? prev : day));
+      showCellTooltip(t);
     });
+  };
+  const handleGridTap = (e) => {
+    const t = e.target?.closest?.('.gh-day');
+    if (!t || !t.dataset.date) {
+      setHoveredDay(null);
+      return;
+    }
+    showCellTooltip(t);
   };
   const handleGridOut = (e) => {
     if (e.target?.closest?.('.gh-day')) setHoveredDay(null);
@@ -230,6 +251,21 @@ export default function GitHubCommitHistory() {
           </div>
         </div>
 
+        <div className="gh-mobile-stats" aria-label={isTr ? 'Yıl özeti' : 'Year summary'}>
+          <div className="gh-mobile-stat">
+            <strong>{totalCount.toLocaleString()}</strong>
+            <span>{isTr ? 'Toplam katkı' : 'Contributions'}</span>
+          </div>
+          <div className="gh-mobile-stat">
+            <strong>{activeDaysCount}</strong>
+            <span>{isTr ? 'Aktif gün' : 'Active days'}</span>
+          </div>
+          <div className="gh-mobile-stat">
+            <strong>{peakCount}</strong>
+            <span>{isTr ? 'Günlük zirve' : 'Peak day'}</span>
+          </div>
+        </div>
+
         <div className="gh-map-area">
           <div
             ref={containerRef}
@@ -255,7 +291,7 @@ export default function GitHubCommitHistory() {
                     <span>Fri</span>
                   </div>
 
-                  <div className="gh-weeks-row" onMouseOver={handleGridOver} onMouseOut={handleGridOut}>
+                  <div className="gh-weeks-row" onMouseOver={handleGridOver} onMouseOut={handleGridOut} onClick={handleGridTap}>
                     {weeks.map((week, colIdx) => (
                       <div key={colIdx} className="gh-week-col">
                         {week.map((day, rowIdx) => (
@@ -294,8 +330,11 @@ export default function GitHubCommitHistory() {
           </div>
 
           <div className="gh-map-footer">
-            <span className="gh-legend-note">
+            <span className="gh-legend-note gh-legend-desktop">
               {isTr ? 'GitHub API ile senkronize' : 'Synced via GitHub API'}
+            </span>
+            <span className="gh-legend-note gh-legend-mobile">
+              {isTr ? 'Son aylar sağda · detay için dokun' : 'Recent on right · tap any day'}
             </span>
             <div className="gh-legend-scale">
               <span>{isTr ? 'Az' : 'Less'}</span>
