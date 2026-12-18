@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
 import { WEAPONS, WEAPON } from '../game/weapons';
 import { KNIGHT_MAX, PHASE_AT, PLAYER_MAX, MOBILE_FIGHT_QUERY, controls, fight, forgetKnight, isFightDisabledOnDevice, selectWeapon, startFight, stopFight, useFight } from '../game/fightStore';
 import { MAX_LEVEL, levelOf } from '../game/knightMemory';
 import { repairSite } from '../game/damage';
+import { unlockAudio, playSfx, toggleMute, useFightMute } from '../game/fightAudio';
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -74,6 +76,7 @@ function WeaponArt({ weapon }) {
 export function Armory({ tr }) {
   const [noMotion] = useState(reducedMotion);
   const mobile = useMobileDevice();
+  const muted = useFightMute();
   const { phase, weapon, memory } = useFight();
   if (noMotion || mobile) return null;
   const met = memory?.fights || 0;
@@ -101,7 +104,12 @@ export function Armory({ tr }) {
               type="button"
               className="rack-item"
               aria-pressed={w.id === weapon}
-              onClick={() => (busy ? null : selectWeapon(w.id))}
+              onClick={() => {
+                if (busy) return;
+                unlockAudio();
+                selectWeapon(w.id);
+                playSfx('uiSelect');
+              }}
             >
               <WeaponArt weapon={w} />
               <span className="rack-name"><span className="rack-key">{w.key}</span>{w.name[lang]}</span>
@@ -113,11 +121,28 @@ export function Armory({ tr }) {
         <p className="rack-note" aria-live="polite">
           <b>{chosen.name[lang]}.</b> {chosen.note[lang]}
         </p>
-        <button type="button" className="submit armory-take" onClick={startFight} disabled={busy}>
-          {busy
-            ? (tr ? 'Dövüş sürüyor' : 'Fight in progress')
-            : (tr ? `${chosen.name.tr} ile dövüş` : `Fight with the ${chosen.name.en}`)}
-        </button>
+        <div className="rack-choice-actions">
+          <button
+            type="button"
+            className="link rack-mute"
+            onClick={() => { unlockAudio(); toggleMute(); }}
+            aria-pressed={muted}
+            aria-label={muted ? (tr ? 'Sesi aç' : 'Unmute sound') : (tr ? 'Sesi kapat' : 'Mute sound')}
+          >
+            {muted ? <VolumeX size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
+            <span>{muted ? (tr ? 'Ses kapalı' : 'Sound off') : (tr ? 'Ses açık' : 'Sound on')}</span>
+          </button>
+          <button
+            type="button"
+            className="submit armory-take"
+            onClick={() => { unlockAudio(); startFight(); }}
+            disabled={busy}
+          >
+            {busy
+              ? (tr ? 'Dövüş sürüyor' : 'Fight in progress')
+              : (tr ? `${chosen.name.tr} ile dövüş` : `Fight with the ${chosen.name.en}`)}
+          </button>
+        </div>
       </div>
       {met > 0 && (
         <p className="rack-memory">
@@ -154,6 +179,7 @@ function Meter({ value, max, label }) {
 // Fixed panel while fighting, and afterwards until the page is repaired.
 export function FightHud({ tr }) {
   const mobile = useMobileDevice();
+  const muted = useFightMute();
   const { phase, knightHp, knightPhase, playerHp, shots, hits, ammo, reloading, damaged, weapon, knightLevel, lesson } = useFight();
   const lang = tr ? 'tr' : 'en';
   const held = WEAPON[weapon];
@@ -171,19 +197,31 @@ export function FightHud({ tr }) {
   let message = null;
   let actions = null;
   const live = phase === 'intro' || phase === 'fighting';
+  const muteBtn = (
+    <button
+      type="button"
+      className="link hud-mute"
+      onClick={() => { unlockAudio(); toggleMute(); }}
+      aria-pressed={muted}
+      aria-label={muted ? (tr ? 'Sesi aç' : 'Unmute sound') : (tr ? 'Sesi kapat' : 'Mute sound')}
+    >
+      {muted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+      <span>{muted ? (tr ? 'Sessiz' : 'Muted') : (tr ? 'Ses' : 'Sound')}</span>
+    </button>
+  );
   if (live) {
     message = phase === 'intro'
       ? (tr ? 'Şövalye geliyor.' : 'The knight is coming.')
       : (tr ? 'A/D yürü, W zıpla, Shift atıl, tıkla/basılı tut saldır, 1–9/0/- silah, R şarjör, Esc bırak.' : 'A/D move, W jump, Shift dash, hold to fire/charge, 1–9/0/- weapons, R reload, Esc to stop.');
-    actions = <button type="button" className="link" onClick={stopFight}>{tr ? 'Bırak' : 'Stop'}</button>;
+    actions = <><button type="button" className="link" onClick={stopFight}>{tr ? 'Bırak' : 'Stop'}</button>{muteBtn}</>;
   } else if (phase === 'won') {
     message = tr
       ? `Şövalye düştü. ${shots} mermide ${hits} isabet, %${accuracy}.`
       : `The knight is down. ${hits} hits from ${shots} rounds, ${accuracy}%.`;
-    actions = <>{repairBtn}{againBtn}</>;
+    actions = <>{repairBtn}{againBtn}{muteBtn}</>;
   } else if (phase === 'lost') {
     message = tr ? `Şövalye kazandı. ${phaseName} fazına kadar geldin.` : `The knight won. You reached ${phaseName.toLowerCase()}.`;
-    actions = <>{againBtn}{repairBtn}</>;
+    actions = <>{againBtn}{repairBtn}{muteBtn}</>;
   } else {
     message = tr ? 'Site hasar aldı.' : 'The site took damage.';
     actions = repairBtn;

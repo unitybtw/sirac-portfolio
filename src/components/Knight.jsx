@@ -6,6 +6,7 @@ import { fight, controls, KNIGHT_MAX, phaseFor, selectWeapon, isFightDisabledOnD
 import { WEAPON, WEAPONS } from '../game/weapons';
 import { learn, adaptLive, levelOf, favouriteWeapon, loadMemory, MAX_LEVEL } from '../game/knightMemory';
 import { targetAt, hitElement, addMark, layoutOf } from '../game/damage';
+import { playSfx, unlockAudio, updateChargeLoop, stopChargeLoop, stopAllLoops } from '../game/fightAudio';
 
 // A 1-bit pixel knight who lives on the page's horizontal lines.
 //
@@ -181,6 +182,7 @@ export default function Knight() {
       bashReady: 0, riseReady: 0, daggerReady: 0, rainReady: 0, rollReady: 0, rollDir: 1, feint: 0,
       blinkReady: 0, lanceReady: 0, counterReady: 0, crossReady: 0, meteorReady: 0,
       blinkTo: null, blinkFrom: null, meteorHangUntil: 0, meteorDiving: false, lastAdaptAt: 0,
+      dropTargetY: 0, farSince: 0,
       progressAt: 0, anchor: null, unsticks: [], trail: [],
     };
     // how he fights this time: worked out from what he remembers of you + live mid-fight adaptation
@@ -227,6 +229,8 @@ export default function Knight() {
     };
     const rage = () => 1 - 0.4 * (1 - fight.get().knightHp / KNIGHT_MAX);
     const fightingNow = () => phase === 'intro' || phase === 'fighting';
+    const panAt = (x) => clamp(((x - window.scrollX) / Math.max(1, vw) - 0.5) * 1.15, -0.7, 0.7);
+    const isScifi = (kind) => kind === 'blackhole' || kind === 'railgun' || kind === 'tesla' || kind === 'disc';
 
     // the aim point, in page coordinates
     const aimPage = () => {
@@ -250,10 +254,12 @@ export default function Knight() {
         if (b.ignore && p.el === b.ignore.el && p.edge === b.ignore.edge && now < b.ignoreUntil) continue;
         if (b.x < p.x0 || b.x > p.x1) continue;
         const h = heightAt(p, b.x);
+        if (b.dropTargetY && !p.floor && h < b.dropTargetY - 22) continue;
         if (prevY <= h + 3 && b.y >= h) {
           b.y = h;
           b.vy = 0;
           b.on = p;
+          if ('dropTargetY' in b) b.dropTargetY = 0;
           return p;
         }
       }
@@ -263,7 +269,15 @@ export default function Knight() {
     const follow = (b) => {
       const fresh = platforms.find((p) => p.el === b.on.el && p.edge === b.on.edge && p.x0 === b.on.x0)
         || platforms.find((p) => p.el === b.on.el && p.edge === b.on.edge);
-      if (!fresh) { b.on = null; return false; }
+      if (!fresh) {
+        b.on = null;
+        if (b === me && me.act && !['roar', 'slam', 'meteor', 'rise'].includes(me.act)) {
+          me.act = null;
+          me.blinkTo = null;
+          me.blinkFrom = null;
+        }
+        return false;
+      }
       b.on = fresh;
       b.y = heightAt(fresh, b.x);
       return true;
@@ -285,14 +299,16 @@ export default function Knight() {
       me.vx = clamp((tx - me.x) / Math.max(t, 0.2), -1300, 1300);
       if (me.vx) me.dir = me.vx > 0 ? 1 : -1;
       me.on = null;
+      me.dropTargetY = py;
       me.state = 'jump';
     };
 
-    const drop = (vx) => {
+    const drop = (vx, now = clock(), targetY = 0) => {
       me.ignore = me.on;
-      me.ignoreUntil = clock() + 250;
+      me.ignoreUntil = now + 260;
+      me.dropTargetY = targetY;
       me.on = null;
-      me.vy = 60;
+      me.vy = 90;
       me.vx = vx;
       me.state = 'fall';
     };
@@ -305,15 +321,19 @@ export default function Knight() {
       return true;
     };
 
-    const moveToward = (target, tx, speed, dt) => {
+    const moveToward = (target, tx, speed, dt, now = clock()) => {
       const p = me.on;
       const lo = Math.max(target.x0, p.x0) + 12;
       const hi = Math.min(target.x1, p.x1) - 12;
       const shared = lo < hi;
-      const want = shared ? clamp(tx, lo, hi) : target.x0 > p.x1 ? p.x1 - 6 : p.x0 + 6;
+      const want = shared ? clamp(tx, lo, hi) : target.x0 > p.x1 ? p.x1 - 10 : p.x0 + 10;
       if (walk(want, speed, dt)) return;
-      if (target.y > me.y) drop(shared ? 0 : me.dir * 160);
-      else jumpTo(target, shared ? me.x : clamp(tx, target.x0 + 20, target.x1 - 20));
+      if (target.y > me.y + 4) {
+        const dropDir = target.x0 > p.x1 ? 1 : target.x1 < p.x0 ? -1 : 0;
+        drop(shared ? 0 : dropDir * 240, now, target.y);
+      } else {
+        jumpTo(target, shared ? clamp(tx, lo, hi) : clamp(tx, target.x0 + 20, target.x1 - 20));
+      }
     };
 
     // ── calm mode ───────────────────────────────────────────────
@@ -326,46 +346,50 @@ export default function Knight() {
       me.on = null;
       me.ignore = null;
       me.ignoreUntil = 0;
+      me.dropTargetY = near.y;
       me.x = clamp(me.x, near.x0 + 20, near.x1 - 20);
       me.y = window.scrollY - 12;
       me.vx = 0;
-      me.vy = 180;
+      me.vy = 220;
       me.state = 'fall';
       idle = 0;
     };
 
-    // Pick the nearest single-step line in calm mode so he never launches 4000px in one leap.
+    // Pick a clean step into (or toward) the viewport band in calm mode without multi-screen teleports.
     const pickCalm = (down) => {
+      const b = band();
+      const mid = b.top + (b.bottom - b.top) * 0.45;
       const solid = platforms.filter((p) => !p.floor && (p.el !== me.on?.el || p.edge !== me.on?.edge));
       const reach = (p) => (me.x < p.x0 ? p.x0 - me.x : me.x > p.x1 ? me.x - p.x1 : 0);
-      const bestAt = (list, level) => (
-        list.filter((p) => Math.abs(p.y - level) < 8).sort((a, c) => reach(a) - reach(c))[0] || null
+      const pickClosestTo = (list, yGoal) => (
+        list.sort((a, c) => (Math.abs(a.y - yGoal) + reach(a) * 0.15) - (Math.abs(c.y - yGoal) + reach(c) * 0.15))[0] || null
       );
       if (down) {
-        const below = solid.filter((p) => p.y > me.y + 4);
-        return below.length ? bestAt(below, below[0].y) : null;
+        const maxDrop = Math.max(540, vh * 0.85);
+        const inBand = solid.filter((p) => p.y > me.y + 4 && p.y - me.y <= maxDrop && p.y >= b.top - 20 && p.y <= b.bottom + 20);
+        if (inBand.length) return pickClosestTo(inBand, mid);
+        const below = solid.filter((p) => p.y > me.y + 4 && p.y - me.y <= maxDrop);
+        return below.length ? pickClosestTo(below, mid) : solid.find((p) => p.y > me.y + 4) || null;
       }
-      const maxJump = Math.max(460, vh * 0.72);
+      const maxJump = Math.max(500, vh * 0.78);
+      const inBand = solid.filter((p) => p.y < me.y - 4 && me.y - p.y <= maxJump && p.y >= b.top - 20 && p.y <= b.bottom + 20);
+      if (inBand.length) return pickClosestTo(inBand, mid);
       const above = solid.filter((p) => p.y < me.y - 4 && me.y - p.y <= maxJump);
-      return above.length ? bestAt(above, above[above.length - 1].y) : null;
+      return above.length ? pickClosestTo(above, mid) : null;
     };
 
-    const calm = (dt) => {
+    const calm = (dt, now) => {
       const b = band();
       const p = me.on;
-      const resting = still > 0.6;
+      const resting = still > 0.45;
       const goal = me.y < b.top && (scrollDir > 0 || resting) ? 'down'
         : me.y > b.bottom && (scrollDir < 0 || resting) ? 'up'
         : null;
       if (goal) {
         const target = pickCalm(goal === 'down');
-        // Only change lines for one inside the band, unless he has already left the screen:
-        // where lines are far apart (narrow screens) he would otherwise bounce between two of them.
-        const sy = window.scrollY;
-        const visible = me.y > sy + headerBottom() + 30 && me.y < sy + vh - 10;
-        if (target && ((target.y >= b.top && target.y <= b.bottom) || !visible)) {
+        if (target && ((goal === 'down' && target.y > me.y + 4) || (goal === 'up' && target.y < me.y - 4))) {
           idle = 0;
-          moveToward(target, me.x, 520, dt);
+          moveToward(target, me.x, 560, dt, now);
           return;
         }
       }
@@ -438,6 +462,7 @@ export default function Knight() {
       shake = 0.25;
       flash();
       burst(pl.x, pl.y - 14 * s, 10, 1);
+      playSfx('hitPlayer', { pan: panAt(pl.x) });
       // after a hit he steps back from his combo, so one mistake costs one heart
       me.combo = 0;
       me.attackReady = Math.max(me.attackReady, now + 1100);
@@ -477,11 +502,13 @@ export default function Knight() {
           pl.coyote = 0;
           pl.buffer = 0;
           burst(pl.x, pl.y, 3, 0.3);
+          playSfx('jump', { pan: panAt(pl.x) });
         } else if (pl.airJumps > 0) {
           pl.airJumps--;
           pl.vy = -AIR_JUMP_V;
           pl.buffer = 0;
           burst(pl.x, pl.y, 4, 0.4);
+          playSfx('jump', { air: true, pan: panAt(pl.x) });
         }
       }
       if (keys.down && pl.on && !pl.on.floor && !pl.dead) {
@@ -510,8 +537,12 @@ export default function Knight() {
         pl.x += pl.vx * dt;
         pl.y += pl.vy * dt;
         if (pl.vy > 0 && land(pl, prevY, now)) {
+          const dropH = pl.y - prevY;
           pl.airJumps = 1;
-          if (prevY < pl.y - 1 && pl.vy === 0) burst(pl.x, pl.y, 2, 0.3);
+          if (prevY < pl.y - 1 && pl.vy === 0) {
+            burst(pl.x, pl.y, 2, 0.3);
+            if (fightingNow()) playSfx('land', { heavy: dropH > 12, pan: panAt(pl.x) });
+          }
         }
       }
       pl.x = clamp(pl.x, 16, root.clientWidth - 16);
@@ -546,6 +577,7 @@ export default function Knight() {
       pl.dashReady = now + DASH_COOLDOWN;
       pl.vy = 0;
       burst(pl.x, pl.y - 6 * s, 5, 0.4);
+      playSfx('dash', { pan: panAt(pl.x) });
     };
 
     // ── the weapon in the soldier's hands ───────────────────────
@@ -586,8 +618,10 @@ export default function Knight() {
       if (!w.mag || st.reloading || st.ammo === w.mag || st.phase !== 'fighting' || pl.dead) return;
       if (track) track.reloads = (track.reloads || 0) + 1;
       gun.chargeStart = 0;
+      stopChargeLoop();
       fight.set({ reloading: true });
       gun.reloadUntil = now + w.reload;
+      playSfx('reloadStart', { scifi: isScifi(w.kind), pan: panAt(pl.x) });
       if (!['rocket', 'blackhole', 'railgun', 'tesla', 'disc'].includes(w.kind)) {
         const m = gunPoint(w.pivot[0] + 6, w.pivot[1] + 3, now);
         shells.push({ x: m.x, y: m.y, vx: gun.flip * 40, vy: 60, life: 1.2, big: true });
@@ -600,10 +634,12 @@ export default function Knight() {
       const w = WEAPON[id];
       gun.reloadUntil = 0;
       gun.chargeStart = 0;
+      stopChargeLoop();
       gun.bloom = w.bloom ? w.bloom[0] : 0;
       gun.swingUntil = 0;
       gun.next = Math.max(gun.next, now + 220); // a moment to bring it up
       gun.swapAt = now;
+      playSfx('swap', { pan: panAt(pl.x) });
       if (fight.get().ammo <= 0) startReload(now);
     };
     const cycle = (step, now) => {
@@ -615,6 +651,7 @@ export default function Knight() {
       burst(x, y, 5, 0.6);
       const r = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
       tracers.push({ x0: x, y0: y, x1: x + Math.cos(r) * 120, y1: y + Math.sin(r) * 120, until: now + 60 });
+      if (fightingNow()) playSfx('ricochet', { pan: panAt(x) });
     };
 
     // a heavy hit knocks him out of a swing, a charge or his guard
@@ -685,6 +722,7 @@ export default function Knight() {
       burst(x, y, 40, 1.7);
       shake = Math.max(shake, 0.45);
       blasts.push({ x, y, at: now, r: w.radius });
+      playSfx('explosion', { pan: panAt(x) });
       if (phase === 'fighting' && !me.dead) {
         const k = knightBox();
         const cx = clamp(x, k.l, k.r);
@@ -734,6 +772,7 @@ export default function Knight() {
       const r = (big ? 17 : 14) * s;
       const box = { l: c.x - r, r: c.x + r, t: c.y - r, b: c.y + r };
       gun.arc = { x: sh.x, y: sh.y, from: gun.swingFrom, to: gun.swingTo, ang: gun.ang, flip: gun.flip, until: now + 130, big };
+      playSfx('katana', { combo: gun.combo, pan: panAt(pl.x) });
       // daggers are knocked out of the air
       for (let i = daggers.length - 1; i >= 0; i--) {
         const d = daggers[i];
@@ -823,6 +862,7 @@ export default function Knight() {
     const fireRailgun = (w, m, base, charge, now) => {
       const full = charge >= 0.72;
       const len = 2000;
+      playSfx('railgun', { full, pan: panAt(m.x) });
       const x1 = m.x + Math.cos(base) * len;
       const y1 = m.y + Math.sin(base) * len;
       const dir = Math.sign(x1 - m.x) || 1;
@@ -884,6 +924,7 @@ export default function Knight() {
       const st = fight.get();
       const charge = clamp((now - gun.chargeStart) / w.chargeMs, 0, 1);
       gun.chargeStart = 0;
+      stopChargeLoop();
       if (st.reloading || st.ammo <= 0 || pl.dead) return;
       const m = gunPoint(w.muzzle[0], w.muzzle[1], now);
       const t0 = aimPage();
@@ -947,6 +988,7 @@ export default function Knight() {
             stagger(now, 650);
             burst(tx, ty, 18, 1.2);
             shake = Math.max(shake, 0.2);
+            playSfx('teslaOverload', { pan: panAt(tx) });
           }
         }
       } else {
@@ -994,15 +1036,20 @@ export default function Knight() {
       }
       let shots = 1;
       if (w.kind === 'blackhole') {
+        playSfx('blackhole', { pan: panAt(m.x) });
         fireBlackHole(w, m, base, dist, now);
       } else if (w.kind === 'tesla') {
+        playSfx('tesla', { pan: panAt(m.x) });
         fireTesla(w, m, base, now);
       } else if (w.kind === 'disc') {
+        playSfx('disc', { pan: panAt(m.x) });
         fireDisc(w, m, base, now);
       } else if (w.kind === 'rocket') {
+        playSfx('rpg', { pan: panAt(m.x) });
         rockets.push({ x: m.x, y: m.y, vx: Math.cos(base) * ROCKET_V, vy: Math.sin(base) * ROCKET_V, left: dist, a: base });
         pl.vx -= Math.cos(base) * 160; // the backblast
       } else if (w.kind === 'pellets') {
+        playSfx('shotgun', { pan: panAt(m.x) });
         shots = w.pellets;
         let hits = 0;
         for (let i = 0; i < w.pellets; i++) {
@@ -1010,6 +1057,7 @@ export default function Knight() {
         }
         if (hits >= 4) { stagger(now, 450); shove(Math.sign(me.x - pl.x) || 1, hits * 2.5); }
       } else {
+        playSfx(w.id === 'uzi' ? 'uzi' : w.id === 'deagle' ? 'deagle' : w.kind === 'pierce' ? 'sniper' : 'ak', { pan: panAt(m.x) });
         const a = base + (Math.random() * 2 - 1) * gun.bloom;
         gun.bloom = Math.min(w.bloom[2], gun.bloom + w.bloom[1]);
         bullet(w, m, a, w.kind === 'pierce' ? Math.max(dist, 1800) : dist, now);
@@ -1019,11 +1067,12 @@ export default function Knight() {
     };
 
     // ── the knight in a fight ───────────────────────────────────
-    const quake = (x, p, dirs, now) => {
+    const quake = (x, p, dirs, now, silent = false) => {
       if (!p) return;
       for (const dir of dirs) quakes.push({ x, y: heightAt(p, x), p, dir, speed: me.phase === 3 ? 720 : 560, until: now + 1800, travelled: 0 });
       burst(x, heightAt(p, x), 14, 0.9);
       shake = 0.2;
+      if (!silent && fightingNow()) playSfx('knightQuake', { pan: panAt(x) });
     };
 
     const hurtKnight = (dmg, x, y, dir, now) => {
@@ -1034,6 +1083,7 @@ export default function Knight() {
       me.flinch = now + 80;
       hitMark = { until: now + 120, big: dmg > 1 };
       burst(x, y, dmg > 1 ? 8 : 4, 0.7);
+      playSfx('hitKnight', { head: y < me.y - BODY.head * s, heavy: dmg >= 5, pan: panAt(x) });
       me.hitTimes.push(now);
       while (me.hitTimes.length && me.hitTimes[0] < now - 900) me.hitTimes.shift();
       if (hp <= 0) {
@@ -1061,7 +1111,8 @@ export default function Knight() {
         me.state = 'victory';
         me.bangUntil = now + 1200;
         me.hitTimes = [];
-        if (me.on) quake(me.x, me.on, [-1, 1], now);
+        if (me.on) quake(me.x, me.on, [-1, 1], now, true);
+        playSfx('knightRoar', { pan: panAt(me.x) });
         flash();
         return;
       }
@@ -1099,6 +1150,7 @@ export default function Knight() {
       const y = pl.y - 16 * s;
       burst(x, y, 16, 1.2);
       shake = Math.max(shake, 0.2);
+      playSfx('parry', { pan: panAt(x) });
       gun.parryAt = now;
       gun.parryX = x;
       gun.parryY = y;
@@ -1165,6 +1217,7 @@ export default function Knight() {
       me.blinkReady = now + (3400 - 1100 * brain.iq) * rage();
       windup('blink-windup', 280 * rage(), now);
       me.state = 'sit';
+      playSfx('knightTelegraph', { pan: panAt(me.x) });
     };
     // 2. Void Lance: locks horizontal telegraph across the platform, then rockets straight through
     const startLance = (now) => {
@@ -1175,6 +1228,7 @@ export default function Knight() {
       me.lanceReady = now + (3600 - 800 * brain.iq) * rage();
       windup('lance-windup', 350 * rage(), now);
       me.state = 'thrust';
+      playSfx('knightTelegraph', { pan: panAt(me.x) });
     };
     // 3. Radiant Counter-Stance: bounces incoming bullets back as counter-bolts
     const startCounter = (now) => {
@@ -1183,6 +1237,7 @@ export default function Knight() {
       me.dir = pl.x >= me.x ? 1 : -1;
       me.state = 'block';
       me.counterReady = now + (3800 - 1100 * brain.iq) * rage();
+      playSfx('knightCounter', { pan: panAt(me.x) });
     };
     // 4. Diagonal X-Wave: twin criss-crossing crescent waves (triple in Phase 3)
     const startCross = (now) => {
@@ -1372,6 +1427,7 @@ export default function Knight() {
           me.dir = pl.x >= me.x ? 1 : -1;
           strike(ahead(-2, 19, 31, -2), 1, now);
           markCut('slash');
+          playSfx('knightSwing', { pan: panAt(me.x) });
           break;
         case 'slash':
           me.combo--;
@@ -1401,6 +1457,7 @@ export default function Knight() {
           waves.push({ x: me.x + me.dir * 14 * s, y: me.y - 16 * s, vx: me.dir * speed, until: now + 1800 });
           // the last stand throws a second, low wave: jump the low one, dash through the high one
           if (me.phase === 3) waves.push({ x: me.x + me.dir * 4 * s, y: me.y - 5 * s, vx: me.dir * speed * 0.85, until: now + 1900 });
+          playSfx('knightWave', { pan: panAt(me.x) });
           break;
         }
         case 'bash-windup':
@@ -1415,6 +1472,7 @@ export default function Knight() {
           me.vx = clamp((pl.x - me.x) * 2.5, -300, 300);
           me.on = null;
           me.state = 'slash';
+          playSfx('knightSwing', { pan: panAt(me.x) });
           break;
         case 'dagger-windup': {
           // three daggers in a fan, thrown where the soldier is about to be
@@ -1428,6 +1486,7 @@ export default function Knight() {
             const a = base + k * 0.12;
             daggers.push({ x: ox, y: oy, vx: Math.cos(a) * 840, vy: Math.sin(a) * 840, until: now + 1500 });
           }
+          playSfx('knightDagger', { pan: panAt(me.x) });
           me.act = 'recover';
           me.actUntil = now + 380 * rage();
           me.state = 'thrust';
@@ -1461,12 +1520,15 @@ export default function Knight() {
           break;
         case 'blink-windup': {
           const dest = me.blinkTo;
-          if (dest && dest.line) {
+          const freshLine = dest?.line
+            ? (platforms.find((q) => q.el === dest.line.el && q.edge === dest.line.edge) || lineFor(pl.x, pl.y) || me.on)
+            : null;
+          if (dest && freshLine) {
             burst(me.x, me.y - 14 * s, 10, 0.8);
             me.trail.push({ x: me.x, y: me.y, until: now + 240, dir: me.dir });
-            me.on = dest.line;
-            me.x = clamp(dest.x, dest.line.x0 + 10, dest.line.x1 - 10);
-            me.y = heightAt(dest.line, me.x);
+            me.on = freshLine;
+            me.x = clamp(dest.x, freshLine.x0 + 10, freshLine.x1 - 10);
+            me.y = heightAt(freshLine, me.x);
             me.dir = pl.x >= me.x ? 1 : -1;
             burst(me.x, me.y - 14 * s, 12, 0.9);
             me.act = 'blink-strike';
@@ -1474,6 +1536,7 @@ export default function Knight() {
             me.state = 'slash';
             strike(ahead(-4, 21, 31, -2), 1, now);
             markCut('slash');
+            playSfx('knightBlink', { pan: panAt(me.x) });
           } else {
             me.act = null;
             me.state = 'stand';
@@ -1492,6 +1555,7 @@ export default function Knight() {
           me.actUntil = now + 420;
           me.state = 'thrust';
           me.dir = me.target >= me.x ? 1 : -1;
+          playSfx('knightLance', { pan: panAt(me.x) });
           break;
         case 'cross-windup': {
           me.act = 'recover';
@@ -1505,6 +1569,7 @@ export default function Knight() {
             waves.push({ x: me.x + me.dir * 14 * s, y: me.y - 15 * s, vx: me.dir * speed * 1.08, vy: 0, until: now + 1800 });
           }
           burst(me.x + me.dir * 12 * s, me.y - 15 * s, 8, 0.7);
+          playSfx('knightWave', { pan: panAt(me.x) });
           break;
         }
         default:
@@ -1514,11 +1579,16 @@ export default function Knight() {
       }
     };
 
-    // the line the soldier stands on, or the one under him
+    // the line the soldier stands on, or the closest one near/under him
     const lineFor = (x, y) => {
-      if (pl.on && !pl.on.floor) return pl.on;
-      const under = platforms.filter((p) => x >= p.x0 - 30 && x <= p.x1 + 30 && heightAt(p, x) >= y - 8);
-      return under[0] || null;
+      if (pl.on) return pl.on;
+      const under = platforms.filter((p) => x >= p.x0 - 30 && x <= p.x1 + 30 && heightAt(p, x) >= y - 16);
+      if (under.length && under[0].y - y < 320) return under[0];
+      const near = platforms
+        .filter((p) => !p.floor && Math.abs(p.y - y) < 280)
+        .sort((a, b) => (Math.abs(a.y - y) + Math.min(Math.abs(a.x0 - x), Math.abs(a.x1 - x)) * 0.2)
+          - (Math.abs(b.y - y) + Math.min(Math.abs(b.x0 - x), Math.abs(b.x1 - x)) * 0.2));
+      return near[0] || under[0] || platforms[platforms.length - 1] || null;
     };
 
     const hunt = (dt, now) => {
@@ -1588,7 +1658,7 @@ export default function Knight() {
       }
 
       // proactive Radiant Counter-Stance when soldier sprays rapid-fire weapons at mid-range
-      if (['auto', 'pellets', 'tesla', 'semi'].includes(held.kind) && (gun.firing || controls.fire) && adx > 75 && adx < 420 && now > me.counterReady && roll(0.45 + B.counter * 1.3)) {
+      if (Math.abs(above) < 160 && ['auto', 'pellets', 'tesla', 'semi'].includes(held.kind) && (gun.firing || controls.fire) && adx > 75 && adx < 420 && now > me.counterReady && roll(0.45 + B.counter * 1.3)) {
         startCounter(now);
         return;
       }
@@ -1601,45 +1671,47 @@ export default function Knight() {
       }
       // the soldier right above him: a rising cut
       if (above > 40 && above < 230 && adx < 95 && now > me.riseReady && roll(1.8 + B.antiAir)) { startRise(now); return; }
-      // Shadow-Blink flank to punish campers / snipers / mid-range shooters
-      if (adx > 130 && adx < 560 && now > me.blinkReady && roll((0.45 + 0.9 * B.blink) * (me.phase >= 2 ? 1.25 : 0.85))) {
+      // Shadow-Blink flank (works across elevations to immediately close gaps!)
+      if ((adx > 130 || Math.abs(above) > 120) && adx < 680 && Math.abs(above) < 620 && now > me.blinkReady && roll((0.45 + 0.9 * B.blink) * (me.phase >= 2 || Math.abs(above) > 140 ? 1.35 : 0.85))) {
         const target = lineFor(pl.x, pl.y);
         if (target) {
           startBlink(now, predict(B.lead * 0.4) - pl.dir * 22 * s, target);
           return;
         }
       }
+      // If the soldier is far away vertically, prioritize chasing instead of spamming ground attacks
+      const farVert = Math.abs(above) > 170;
       // Void Lance piercing dash across the platform
-      if (level && adx > 140 && adx < 540 && now > me.lanceReady && roll((0.55 + 0.65 * B.iq) * B.rush)) {
+      if (!farVert && level && adx > 140 && adx < 540 && now > me.lanceReady && roll((0.55 + 0.65 * B.iq) * B.rush)) {
         startLance(now);
         return;
       }
-      if (level && adx > 26 * s && adx < 400 && now > me.lungeReady && roll((me.phase === 1 ? 1.3 : 0.85) * B.rush)) {
+      if (!farVert && level && adx > 26 * s && adx < 400 && now > me.lungeReady && roll((me.phase === 1 ? 1.3 : 0.85) * B.rush)) {
         windup('lunge-windup', 300 * rage(), now);
         me.target = predict(B.lead) - me.dir * 4 * s;
         me.lungeReady = now + 2300 * rage();
         return;
       }
       // Diagonal X-Wave to catch jumpers and mid-range strafers
-      if ((me.phase >= 2 || B.level >= 2) && adx > 120 && adx < 560 && now > me.crossReady && roll((0.6 + 0.5 * B.iq) * B.ranged)) {
+      if (!farVert && (me.phase >= 2 || B.level >= 2) && adx > 120 && adx < 560 && now > me.crossReady && roll((0.6 + 0.5 * B.iq) * B.ranged)) {
         startCross(now);
         return;
       }
       // daggers for a soldier who keeps his distance or camps on another line
-      if ((me.phase >= 2 || B.level >= 1) && adx > 130 && now > me.daggerReady && roll((level ? 0.5 : 1.0) * B.ranged)) {
+      if (Math.abs(above) < 320 && (me.phase >= 2 || B.level >= 1) && adx > 130 && now > me.daggerReady && roll((level ? 0.5 : 0.95) * B.ranged)) {
         windup('dagger-windup', 350 * rage(), now);
         me.daggerReady = now + 2800 * rage();
         return;
       }
-      // Meteor Apex Slam (Phase 2+ or clever knight)
-      if ((me.phase >= 2 || B.level >= 3) && adx < 520 && now > me.meteorReady && roll(me.phase === 3 ? 0.85 : 0.55)) {
+      // Meteor Apex Slam (Phase 2+ or clever knight, within reachable height)
+      if ((me.phase >= 2 || B.level >= 3) && adx < 500 && above > -120 && above < 320 && now > me.meteorReady && roll(me.phase === 3 ? 0.85 : 0.55)) {
         const target = lineFor(pl.x, pl.y);
-        if (target && pl.y <= me.y + 40) {
+        if (target) {
           startMeteor(now, target);
           return;
         }
       }
-      if (me.phase >= 2 && adx < 480 && now > me.slamReady && roll(me.phase === 3 ? 0.9 : 0.6)) {
+      if (me.phase >= 2 && adx < 460 && above > -40 && above < 320 && now > me.slamReady && roll(me.phase === 3 ? 0.9 : 0.6)) {
         const target = lineFor(pl.x, pl.y);
         if (target && pl.y <= me.y + 4) {
           me.act = 'slam';
@@ -1659,7 +1731,7 @@ export default function Knight() {
         me.spinReady = now + 4200;
         return;
       }
-      if ((me.phase === 3 || (me.phase === 2 && B.level >= 3)) && now > me.rainReady && roll(0.55)) {
+      if (!farVert && (me.phase === 3 || (me.phase === 2 && B.level >= 3)) && now > me.rainReady && roll(0.55)) {
         windup('rain-windup', 600, now);
         me.state = 'victory';
         return;
@@ -1667,7 +1739,7 @@ export default function Knight() {
 
       // moving: to the soldier's line (across gaps too), or along his own toward him
       const target = lineFor(pl.x, pl.y);
-      if (target && (target.el !== p.el || target.edge !== p.edge)) moveToward(target, predict(B.lead * 0.5), speed * 1.35, dt);
+      if (target && (target.el !== p.el || target.edge !== p.edge)) moveToward(target, predict(B.lead * 0.5), speed * 1.45, dt, now);
       else if (!(adx > 12 * s && walk(clamp(pl.x - me.dir * 10 * s, p.x0 + 8, p.x1 - 8), speed, dt))) me.state = 'stand';
       // a clever knight rolls in to close a long gap
       if (!me.act && B.iq > 0.2 && level && adx > 240 && now > me.rollReady && roll(0.6 * B.iq)) startRoll(me.dir, now);
@@ -1675,13 +1747,23 @@ export default function Knight() {
 
     // back into view from the top of the screen, a little way from the soldier
     const dropIn = (now) => {
+      const target = lineFor(pl.x, pl.y);
       const room = pl.x - window.scrollX > vw / 2 ? -1 : 1;
+      const rawX = pl.x + room * Math.min(280, vw * 0.36);
       me.on = null;
       me.act = null;
-      me.x = clamp(pl.x + room * Math.min(320, vw * 0.4), 20, root.clientWidth - 20);
-      me.y = window.scrollY + headerBottom() + 10;
+      me.meteorDiving = false;
+      me.meteorHangUntil = 0;
+      me.blinkTo = null;
+      me.blinkFrom = null;
+      me.ignore = null;
+      me.ignoreUntil = 0;
+      me.farSince = 0;
+      me.x = target ? clamp(rawX, target.x0 + 20, target.x1 - 20) : clamp(rawX, 20, root.clientWidth - 20);
+      me.y = Math.min(window.scrollY + headerBottom() + 10, (target ? target.y : pl.y) - 180);
+      me.dropTargetY = target ? target.y : pl.y;
       me.vx = 0;
-      me.vy = 0;
+      me.vy = 160;
       me.state = 'fall';
       me.bangUntil = now + 1000;
       offscreenFor = 0;
@@ -1727,6 +1809,8 @@ export default function Knight() {
         me.blinkFrom = null;
         me.meteorHangUntil = 0;
         me.meteorDiving = false;
+        me.dropTargetY = 0;
+        me.farSince = 0;
         me.lastAdaptAt = now;
         me.progressAt = now + 1500;
         me.anchor = null;
@@ -1759,7 +1843,10 @@ export default function Knight() {
         spawnPlayer();
         dropIn(now);
         me.bangUntil = now + 1600;
+        playSfx('fightStart');
       } else if (next === 'lost') {
+        stopAllLoops();
+        playSfx('fightLose');
         remember('lost');
         me.act = null;
         me.blinkTo = null;
@@ -1772,6 +1859,8 @@ export default function Knight() {
         discs.length = 0;
         reflected.length = 0;
       } else if (next === 'won') {
+        stopAllLoops();
+        playSfx('fightWin');
         remember('won');
         me.blinkTo = null;
         me.blinkFrom = null;
@@ -1782,6 +1871,7 @@ export default function Knight() {
         discs.length = 0;
         reflected.length = 0;
       } else if (next === 'idle') {
+        stopAllLoops();
         remember('left');
         me.dead = false;
         me.act = null;
@@ -1805,12 +1895,16 @@ export default function Knight() {
     const fly = (dt, now) => {
       const prevY = me.y;
       if (me.act === 'meteor') {
-        if (!me.meteorDiving && !me.meteorHangUntil && me.vy >= -40) {
-          me.meteorHangUntil = now + 210;
-          me.vx = 0;
-          me.vy = 0;
-          me.state = 'windup';
-          return;
+        if (!me.meteorDiving && !me.meteorHangUntil) {
+          // steer smoothly toward the soldier during the meteor ascent
+          me.vx += (clamp((pl.x - me.x) * 2.4, -720, 720) - me.vx) * Math.min(1, dt * 5);
+          if (me.vy >= -40) {
+            me.meteorHangUntil = now + 200;
+            me.vx = 0;
+            me.vy = 0;
+            me.state = 'windup';
+            return;
+          }
         }
         if (me.meteorHangUntil && now < me.meteorHangUntil) {
           me.vx = 0;
@@ -1821,15 +1915,15 @@ export default function Knight() {
         if (me.meteorHangUntil && now >= me.meteorHangUntil && !me.meteorDiving) {
           me.meteorDiving = true;
           me.meteorHangUntil = 0;
-          me.vx = clamp((pl.x - me.x) * 1.4, -220, 220);
+          me.vx = clamp((pl.x - me.x) * 3.0, -520, 520);
           me.vy = 1650;
+          me.dropTargetY = pl.y;
           me.state = 'thrust';
           burst(me.x, me.y - 16 * s, 10, 0.9);
         }
       }
       me.vy = Math.min(me.meteorDiving ? 1850 : FALL_MAX, me.vy + G * dt);
-      me.x += me.vx * dt;
-      if (phase === 'idle') me.x = clamp(me.x, 12, Math.max(12, vw - 12));
+      me.x = clamp(me.x + me.vx * dt, 12, Math.max(12, root.clientWidth - 12));
       me.y += me.vy * dt;
       if (me.act === 'slam' || me.act === 'meteor') {
         me.state = me.vy < 0 ? 'windup' : 'thrust';
@@ -1850,7 +1944,8 @@ export default function Knight() {
         me.meteorDiving = false;
         me.meteorHangUntil = 0;
         strike({ l: me.x - 18 * s, r: me.x + 18 * s, t: me.y - 26 * s, b: me.y + 4 }, 2, now);
-        quake(me.x, p, [-1, 1], now);
+        quake(me.x, p, [-1, 1], now, true);
+        playSfx('meteorImpact', { pan: panAt(me.x) });
         // twin shrapnel daggers arc upward from the crater
         for (const sx of [-1, 1]) {
           daggers.push({ x: me.x + sx * 8 * s, y: me.y - 12 * s, vx: sx * 340, vy: -520, until: now + 1600 });
@@ -1859,21 +1954,26 @@ export default function Knight() {
         burst(me.x, me.y, 22, 1.3);
         damageAt(me.x, me.y, 'crack', 1, 0, 1.4);
         me.act = 'recover';
-        me.actUntil = now + 540 * rage();
+        me.actUntil = now + 520 * rage();
         me.state = 'stand';
       } else if (me.act === 'slam') {
         strike({ l: me.x - 14 * s, r: me.x + 14 * s, t: me.y - 24 * s, b: me.y + 2 }, 2, now);
         quake(me.x, p, [-1, 1], now);
         damageAt(me.x, me.y, 'crack', 1);
         me.act = 'recover';
-        me.actUntil = now + 500;
+        me.actUntil = now + 480;
         me.state = 'stand';
       } else if (me.act === 'rise') {
         me.act = 'recover';
         me.actUntil = now + 350 * rage();
         me.state = 'stand';
       } else if (me.act === 'roar') me.state = 'victory';
-      else me.state = phase === 'lost' ? 'victory' : 'stand';
+      else {
+        me.act = null;
+        me.blinkTo = null;
+        me.blinkFrom = null;
+        me.state = phase === 'lost' ? 'victory' : 'stand';
+      }
     };
 
     // what the knight makes of you, from his memory + live telemetry
@@ -2287,7 +2387,7 @@ export default function Knight() {
         if (me.on) {
           if (follow(me)) {
             me.x = clamp(me.x, me.on.x0 + 8, me.on.x1 - 8);
-            if (phase === 'idle') calm(dt);
+            if (phase === 'idle') calm(dt, now);
             else if (phase === 'intro') {
               introTime += dt;
               me.state = 'stand';
@@ -2309,17 +2409,33 @@ export default function Knight() {
           if (me.stepTime > 0.085) { me.stepTime = 0; me.step++; }
         }
 
-        // In calm mode, if a long scroll leaves him far off-screen, drop smoothly from above the top edge.
+        // In calm mode, if a long scroll leaves him off-screen, drop smoothly from above the top edge.
         if (phase === 'idle') {
           const sy = window.scrollY;
-          const farOffscreen = me.y < sy - vh * 1.1 || me.y > sy + vh * 2.1;
+          const farOffscreen = me.y < sy - vh * 0.6 || me.y > sy + vh * 1.35;
           if (farOffscreen && still > 0.28) reenterFromTop();
         }
-        // He never gets lost: off screen for a moment in a fight, he drops back in.
+        // He never gets lost: off screen or stuck far away in a fight, he closes in or drops back in.
         if (fighting && !me.dead) {
           const ky = me.y - window.scrollY;
           offscreenFor = ky < -40 || ky > vh + 80 ? offscreenFor + dt : 0;
-          if (offscreenFor > 1.2) dropIn(now);
+          if (offscreenFor > 1.0) dropIn(now);
+          const distToPl = Math.hypot(pl.x - me.x, pl.y - me.y);
+          const vertGap = Math.abs(pl.y - me.y);
+          if (phase === 'fighting' && (distToPl > 280 || vertGap > 130)) {
+            me.farSince += dt;
+            if (me.farSince > 4.2) {
+              dropIn(now);
+            } else if (me.farSince > 2.4 && me.on && !me.act) {
+              const target = lineFor(pl.x, pl.y);
+              if (target) {
+                me.farSince = 0;
+                jumpTo(target, clamp(pl.x - Math.sign(pl.x - me.x || 1) * 40, target.x0 + 20, target.x1 - 20), 90);
+              }
+            }
+          } else {
+            me.farSince = 0;
+          }
         }
         if (me.y > root.scrollHeight + 200) {
           if (fighting) dropIn(now);
@@ -2347,17 +2463,29 @@ export default function Knight() {
           if (w.kind === 'railgun') {
             if (firing && !reloading() && fight.get().ammo > 0 && now >= gun.next) {
               if (!gun.chargeStart) gun.chargeStart = now;
-              else if (now - gun.chargeStart >= 1450) releaseRailgun(now); // auto-discharge on overcharge
+              const c = clamp((now - gun.chargeStart) / w.chargeMs, 0, 1);
+              updateChargeLoop(c, true);
+              if (now - gun.chargeStart >= 1450) releaseRailgun(now); // auto-discharge on overcharge
             } else if (!firing && gun.chargeStart) {
               releaseRailgun(now);
+            } else {
+              stopChargeLoop();
             }
-          } else if (firing && now >= gun.next) {
-            gun.next = now + w.rate;
-            fire(now);
+          } else {
+            stopChargeLoop();
+            if (firing && now >= gun.next) {
+              gun.next = now + w.rate;
+              fire(now);
+            }
           }
+        } else {
+          stopChargeLoop();
         }
         if (!firing && w.bloom) gun.bloom = Math.max(w.bloom[0], gun.bloom - dt * 0.12);
-        if (reloading() && now >= gun.reloadUntil) fight.set({ ammo: w.mag, reloading: false });
+        if (reloading() && now >= gun.reloadUntil) {
+          fight.set({ ammo: w.mag, reloading: false });
+          playSfx('reloadDone', { scifi: isScifi(w.kind), pan: panAt(pl.x) });
+        }
       }
       gun.recoil = Math.max(0, gun.recoil - dt * 14);
       shake = Math.max(0, shake - dt);
@@ -2422,6 +2550,7 @@ export default function Knight() {
             bh.nextTick = now + 180;
             shake = Math.max(shake, 0.28);
             burst(bh.x, bh.y, 14, 1.0);
+            playSfx('blackholeOpen', { duration: bh.duration / 1000, pan: panAt(bh.x) });
           }
           continue;
         }
@@ -2479,6 +2608,7 @@ export default function Knight() {
           burst(bh.x, bh.y, 32, 1.5);
           blasts.push({ x: bh.x, y: bh.y, at: now, r: bh.radius * 0.9 });
           shake = Math.max(shake, 0.42);
+          playSfx('blackholeCollapse', { pan: panAt(bh.x) });
           if (phase === 'fighting' && !me.dead) {
             const d = Math.hypot(me.x - bh.x, me.y - 14 * s - bh.y);
             if (d < bh.radius * 1.05 && now >= me.invulnUntil) {
@@ -2527,6 +2657,7 @@ export default function Knight() {
           d.dmg += d.bounceBonus;
           burst(d.x, d.y, 6, 0.7);
           damageAt(d.x, d.y, 'slash', Math.sign(d.vx) || 1, Math.atan2(d.vy, d.vx), 0.55);
+          playSfx('discBounce', { bounces: d.bounces, pan: panAt(d.x) });
           if (d.bounces > d.maxBounces) { discs.splice(i, 1); continue; }
         }
         if (phase === 'fighting' && !me.dead && me.act !== 'roll' && now >= d.hitCd) {
@@ -2603,6 +2734,7 @@ export default function Knight() {
           const adapted = think(adaptLive(baseMemory, track));
           if (adapted.level > brain.level) {
             me.bangUntil = Math.max(me.bangUntil, now + 750);
+            playSfx('knightLevelUp', { pan: panAt(me.x) });
           }
           if (adapted.level !== brain.level || adapted.lesson !== brain.lesson) {
             fight.set({ knightLevel: adapted.level, lesson: adapted.lesson });
@@ -2678,6 +2810,7 @@ export default function Knight() {
     const onDown = (e) => {
       if (e.pointerType === 'mouse') pointer = { cx: e.clientX, cy: e.clientY };
       if (!fightingNow() || inUi(e)) return;
+      unlockAudio();
       e.preventDefault();
       if (e.button === 2) { startReload(clock()); return; }
       if (e.button === 0 && e.pointerType === 'mouse') gun.firing = true;
@@ -2720,6 +2853,7 @@ export default function Knight() {
       else if (k === 'jump') keys.jumpHeld = false;
     };
     const release = () => {
+      stopChargeLoop();
       gun.firing = false;
       keys.left = false;
       keys.right = false;
@@ -2738,6 +2872,7 @@ export default function Knight() {
     const onVisibility = () => {
       release();
       if (document.hidden) {
+        stopAllLoops();
         cancelAnimationFrame(raf);
         raf = 0;
       } else if (!raf) {
@@ -2797,6 +2932,7 @@ export default function Knight() {
     }
 
     return () => {
+      stopAllLoops();
       cancelAnimationFrame(raf);
       root.classList.remove('is-fighting');
       window.lenis?.start?.();
