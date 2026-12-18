@@ -6,6 +6,8 @@ import { fight, controls, KNIGHT_MAX, phaseFor, selectWeapon, isFightDisabledOnD
 import { WEAPON, WEAPONS } from '../game/weapons';
 import { learn, adaptLive, levelOf, favouriteWeapon, loadMemory, skillsAt, nextSkill, MAX_LEVEL } from '../game/knightMemory';
 import { targetAt, hitElement, addMark, layoutOf } from '../game/damage';
+import { createBlackHoleFx } from '../game/blackHoleFx';
+import { pullPage, swallowMarks, pulling, releaseAll } from '../game/gravity';
 import { playSfx, unlockAudio, updateChargeLoop, stopChargeLoop, stopAllLoops } from '../game/fightAudio';
 
 // A 1-bit pixel knight who lives on the page's horizontal lines.
@@ -168,6 +170,9 @@ export default function Knight() {
     const rockets = [];
     const blasts = [];
     const blackholes = [];
+    const bhFlashes = []; // collapse flashes, drawn for a moment after a hole is gone
+    let bhFx = null; // the WebGL black hole, made the first time one is fired
+    let bhFxFailed = false;
     const discs = [];
     const bolts = [];
     const reflected = [];
@@ -883,6 +888,10 @@ export default function Knight() {
         dmg: w.dmg,
         collapseDmg: w.collapseDmg,
         seen: false,
+        // how this one looks: disk tilt on screen, how far above it we see, which way it turns
+        roll: (Math.random() - 0.5) * 0.5,
+        tilt: 0.1 + Math.random() * 0.1,
+        spin: Math.cos(base) >= 0 ? 1 : -1,
       });
       pl.vx -= Math.cos(base) * 110;
       shake = Math.max(shake, 0.22);
@@ -1843,6 +1852,8 @@ export default function Knight() {
         daggers.length = 0;
         swords.length = 0;
         blackholes.length = 0;
+        bhFlashes.length = 0;
+        releaseAll();
         discs.length = 0;
         arrows.length = 0;
         flames.length = 0;
@@ -1913,6 +1924,8 @@ export default function Knight() {
         daggers.length = 0;
         swords.length = 0;
         blackholes.length = 0;
+        bhFlashes.length = 0;
+        releaseAll();
         discs.length = 0;
         arrows.length = 0;
         flames.length = 0;
@@ -1928,6 +1941,8 @@ export default function Knight() {
         daggers.length = 0;
         swords.length = 0;
         blackholes.length = 0;
+        bhFlashes.length = 0;
+        releaseAll();
         discs.length = 0;
         arrows.length = 0;
         flames.length = 0;
@@ -1948,6 +1963,8 @@ export default function Knight() {
         daggers.length = 0;
         swords.length = 0;
         blackholes.length = 0;
+        bhFlashes.length = 0;
+        releaseAll();
         discs.length = 0;
         arrows.length = 0;
         flames.length = 0;
@@ -2309,6 +2326,51 @@ export default function Knight() {
       }
     };
 
+    // How an open black hole looks right now: it swells open with a flare, breathes,
+    // then shrinks and overheats before it collapses.
+    const holeLook = (bh, now) => {
+      const full = bh.radius / 5.2;
+      if (!bh.open) return { rs: 3.4, glow: 1.1, halo: 0.4, pull: 0 };
+      const t = now - bh.openedAt;
+      const u = clamp(t / 650, 0, 1);
+      const grow = 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; // ease out, with a little overshoot
+      const end = 1 - clamp((bh.until - now) / 450, 0, 1);
+      return {
+        rs: full * grow * (1 - end * end * 0.92) * (1 + 0.025 * Math.sin(now * 0.008)),
+        glow: 1 + 0.9 * Math.max(0, 1 - t / 500) + 1.3 * end,
+        halo: Math.min(1, t / 400) * (1 - end * 0.5),
+        pull: Math.min(1, t / 700) * (1 + 0.3 * end),
+      };
+    };
+    const drawBlackHolesFx = (now) => {
+      if (!bhFx && !bhFxFailed && (blackholes.length || bhFlashes.length)) {
+        try {
+          bhFx = createBlackHoleFx();
+        } catch {
+          bhFx = null;
+        }
+        if (!bhFx) bhFxFailed = true;
+      }
+      if (!bhFx) return false;
+      const sx = window.scrollX;
+      const sy = window.scrollY;
+      const list = blackholes.map((bh) => {
+        const look = holeLook(bh, now);
+        return { x: bh.x - sx, y: bh.y - sy, rs: look.rs, glow: look.glow, halo: look.halo, roll: bh.roll, tilt: bh.tilt, spin: bh.spin, flash: 0 };
+      });
+      for (const f of bhFlashes) {
+        const k = clamp((now - f.at) / 420, 0, 1);
+        list.push({ x: f.x - sx, y: f.y - sy, rs: f.rs, glow: 0, halo: 0.6 * (1 - k), roll: f.roll, tilt: f.tilt, spin: f.spin, flash: Math.max(0.001, k) });
+      }
+      if (!bhFx.render(list, (now % 600000) / 1000)) {
+        bhFx.destroy();
+        bhFx = null;
+        bhFxFailed = true;
+        return false;
+      }
+      return true;
+    };
+
     const draw = (now) => {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -2402,7 +2464,7 @@ export default function Knight() {
           ctx.fillRect(Math.round((g.x + ox * s - window.scrollX) * dpr), Math.round((g.y + oy * s - window.scrollY) * dpr), cell, cell);
         }
       }
-      for (const bh of blackholes) drawBlackHole(bh, now);
+      if (!drawBlackHolesFx(now)) for (const bh of blackholes) drawBlackHole(bh, now);
       for (const d of discs) drawDisc(d, now);
       for (const bolt of bolts) drawBolt(bolt);
       for (const rb of reflected) {
@@ -2473,7 +2535,7 @@ export default function Knight() {
 
     const update = (now, dt) => {
       frameCount++;
-      if (frameCount % (fightingNow() ? 4 : 30) === 0) platforms = readPlatforms();
+      if (frameCount % (fightingNow() ? 4 : 30) === 0 && !pulling(now)) platforms = readPlatforms();
       hudDodge(now);
       // a safety net: a knight with a broken position or health is put right, never left invisible
       if (fightingNow()) {
@@ -2694,8 +2756,8 @@ export default function Knight() {
           const dx = bh.x - kx;
           const dy = bh.y - ky;
           const dist = Math.hypot(dx, dy);
-          if (dist < bh.radius) {
-            const pull = (1 - dist / bh.radius) * 340 * dt;
+          if (dist < bh.radius * 1.45) {
+            const pull = (1 - dist / (bh.radius * 1.45)) * 560 * dt;
             if (me.on && me.act !== 'roll') {
               me.x = clamp(me.x + (dx / Math.max(dist, 12)) * pull, me.on.x0 + 8, me.on.x1 - 8);
             } else if (!me.on) {
@@ -2706,6 +2768,55 @@ export default function Knight() {
               bh.nextTick = now + 260;
               hurtKnight(bh.dmg, kx, ky, Math.sign(dx) || 1, now);
             }
+          }
+        }
+        // the soldier feels it too, though less: he is further from his own shot's hole
+        if (pl.active && !pl.dead) {
+          const dx = bh.x - pl.x;
+          const dy = bh.y - (pl.y - 14 * s);
+          const dist = Math.hypot(dx, dy);
+          if (dist < bh.radius * 1.3 && dist > 20) {
+            const f = 1 - dist / (bh.radius * 1.3);
+            pl.vx += (dx / dist) * 900 * f * dt;
+            if (!pl.on) pl.vy += (dy / dist) * 700 * f * dt;
+          }
+        }
+        // his falling swords are dragged in and eaten
+        for (let j = swords.length - 1; j >= 0; j--) {
+          const sw = swords[j];
+          if (sw.fallAt > now || sw.stuck) continue;
+          if (Math.hypot(sw.x - bh.x, sw.y - bh.y) < bh.radius * 0.8) {
+            burst(sw.x, sw.y, 5, 0.6);
+            swords.splice(j, 1);
+          }
+        }
+        // your own rockets and grenades go off inside it
+        for (let j = rockets.length - 1; j >= 0; j--) {
+          if (Math.hypot(rockets[j].x - bh.x, rockets[j].y - bh.y) < bh.radius * 0.3) {
+            explode(rockets[j].x, rockets[j].y, now);
+            rockets.splice(j, 1);
+          }
+        }
+        for (let j = grenades.length - 1; j >= 0; j--) {
+          const g = grenades[j];
+          const dx = bh.x - g.x;
+          const dy = bh.y - g.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < bh.radius * 0.3) {
+            explode(g.x, g.y, now, WEAPON.launcher);
+            grenades.splice(j, 1);
+          } else if (dist < bh.radius) {
+            g.vx += (dx / dist) * 1400 * dt;
+            g.vy += (dy / dist) * 1400 * dt;
+          }
+        }
+        for (const sh of shells) {
+          const dx = bh.x - sh.x;
+          const dy = bh.y - sh.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < bh.radius * 1.2 && dist > 6) {
+            sh.vx += (dx / dist) * 1100 * dt;
+            sh.vy += (dy / dist) * 1100 * dt;
           }
         }
         // swallow enemy projectiles inside event horizon!
@@ -2749,6 +2860,9 @@ export default function Knight() {
               stagger(now, 850);
             }
           }
+          // what fell in is gone; the page around it cracks as it springs back
+          swallowMarks(bh.x - window.scrollX, bh.y - window.scrollY, bh.radius * 0.55);
+          bhFlashes.push({ x: bh.x, y: bh.y, at: now, rs: bh.radius / 5.2, roll: bh.roll, tilt: bh.tilt, spin: bh.spin });
           for (let k = 0; k < 6; k++) {
             const ang = (k / 6) * Math.PI * 2;
             damageAt(bh.x + Math.cos(ang) * 40, bh.y + Math.sin(ang) * 40, 'crack', Math.cos(ang) >= 0 ? 1 : -1, ang, 1.2);
@@ -2756,6 +2870,13 @@ export default function Knight() {
           blackholes.splice(i, 1);
         }
       }
+
+      // the page itself falls toward open black holes
+      pullPage(blackholes.filter((bh) => bh.open).map((bh) => {
+        const look = holeLook(bh, now);
+        return { cx: bh.x - window.scrollX, cy: bh.y - window.scrollY, reach: bh.radius * 2.3, strength: look.pull, spin: bh.spin };
+      }), now);
+      for (let i = bhFlashes.length - 1; i >= 0; i--) if (now - bhFlashes[i].at > 420) bhFlashes.splice(i, 1);
 
       // Quantum Ricochet Discs: bounce off viewport walls & platforms, gaining power on every bounce
       for (let i = discs.length - 1; i >= 0; i--) {
@@ -3128,6 +3249,8 @@ export default function Knight() {
     }
 
     return () => {
+      releaseAll();
+      bhFx?.destroy();
       stopAllLoops();
       cancelAnimationFrame(raf);
       root.classList.remove('is-fighting');

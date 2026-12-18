@@ -249,7 +249,7 @@ export const WEAPONS = [
     id: 'blackhole', key: '8', kind: 'blackhole', ...art(BLACKHOLE), pivot: [12, 8], muzzle: [47, 5],
     mag: 2, reload: 2600, rate: 1400, dmg: 3, collapseDmg: 14, radius: 165, duration: 2800, bloom: [0, 0, 0], kick: 2.0, breaks: true,
     name: { tr: 'Kara delik topu', en: 'Black hole gun' },
-    note: { tr: 'Çekim girdabı açar: şövalyeyi ve hançerlerini içine çeker, sonunda patlar.', en: 'Opens a gravity vortex: pulls the knight and his daggers in, then implodes.' },
+    note: { tr: 'Gerçek bir kara delik açar: ışığı büker; şövalyeyi, kılıçlarını ve sayfanın kendisini içine çeker, sonra çöker.', en: 'Opens a real black hole: it bends light, drags in the knight, his blades and the page itself, then collapses.' },
   },
   {
     id: 'railgun', key: '9', kind: 'railgun', ...art(RAILGUN), pivot: [12, 8], muzzle: [59, 4],
