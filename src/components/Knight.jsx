@@ -4,7 +4,7 @@ import {
 } from '../game/knightSprites';
 import { fight, controls, KNIGHT_MAX, phaseFor, selectWeapon, isFightDisabledOnDevice, stopFight } from '../game/fightStore';
 import { WEAPON, WEAPONS } from '../game/weapons';
-import { learn, adaptLive, levelOf, favouriteWeapon, loadMemory, MAX_LEVEL } from '../game/knightMemory';
+import { learn, adaptLive, levelOf, favouriteWeapon, loadMemory, skillsAt, nextSkill, MAX_LEVEL } from '../game/knightMemory';
 import { targetAt, hitElement, addMark, layoutOf } from '../game/damage';
 import { playSfx, unlockAudio, updateChargeLoop, stopChargeLoop, stopAllLoops } from '../game/fightAudio';
 
@@ -171,6 +171,9 @@ export default function Knight() {
     const discs = [];
     const bolts = [];
     const reflected = [];
+    const arrows = []; // crossbow bolts in flight
+    const flames = []; // flamethrower puffs
+    const grenades = [];
 
     const me = {
       x: 0, y: 0, vx: 0, vy: 0, dir: 1,
@@ -187,7 +190,8 @@ export default function Knight() {
     };
     // how he fights this time: worked out from what he remembers of you + live mid-fight adaptation
     let baseMemory = null;
-    let brain = { level: 0, iq: 0, lead: 0.1, react: 1.05, dodge: 0.22, feint: 0, antiAir: 0, rush: 1, ranged: 1, counter: 0.2, blink: 0.2, lesson: 'first' };
+    let brain = { level: 0, iq: 0, lead: 0.1, react: 1.05, dodge: 0.22, feint: 0, antiAir: 0, rush: 1, ranged: 1, counter: 0.2, blink: 0.2, lesson: 'first', skills: new Set() };
+    const can = (skill) => brain.skills.has(skill);
     // how you fight this time, for him to remember afterwards
     let track = null;
     const daggers = [];
@@ -227,7 +231,8 @@ export default function Knight() {
       const x1 = me.x + me.dir * b * s;
       return { l: Math.min(x0, x1), r: Math.max(x0, x1), t: me.y - top * s, b: me.y - bottom * s };
     };
-    const rage = () => 1 - 0.4 * (1 - fight.get().knightHp / KNIGHT_MAX);
+    // windups and cooldowns: longer while he is unhurt, and longer the less he knows (×1.35 at level 0)
+    const rage = () => (1 - 0.4 * (1 - fight.get().knightHp / KNIGHT_MAX)) * (1.35 - 0.35 * brain.iq);
     const fightingNow = () => phase === 'intro' || phase === 'fighting';
     const panAt = (x) => clamp(((x - window.scrollX) / Math.max(1, vw) - 0.5) * 1.15, -0.7, 0.7);
     const isScifi = (kind) => kind === 'blackhole' || kind === 'railgun' || kind === 'tesla' || kind === 'disc';
@@ -488,7 +493,8 @@ export default function Knight() {
         pl.vy = Math.min(pl.vy, 0);
       } else if (now > pl.hurtUntil) {
         const acc = pl.on ? 2800 : 1700;
-        const target = want * RUN;
+        const held = weapon();
+        const target = want * RUN * (held.heavy && (gun.firing || controls.fire) ? held.heavy : 1);
         if (pl.vx < target) pl.vx = Math.min(target, pl.vx + acc * dt);
         else if (pl.vx > target) pl.vx = Math.max(target, pl.vx - acc * dt);
       }
@@ -717,8 +723,7 @@ export default function Knight() {
       return onKnight;
     };
 
-    const explode = (x, y, now) => {
-      const w = WEAPON.rpg;
+    const explode = (x, y, now, w = WEAPON.rpg) => {
       burst(x, y, 40, 1.7);
       shake = Math.max(shake, 0.45);
       blasts.push({ x, y, at: now, r: w.radius });
@@ -752,6 +757,31 @@ export default function Knight() {
         const r = i ? w.radius * (0.45 + Math.random() * 0.3) : 0;
         damageAt(x + Math.cos(ang) * r, y + Math.sin(ang) * r, i ? 'crack' : 'bolt', Math.cos(ang) >= 0 ? 1 : -1, ang, 1.7);
       }
+    };
+
+    // a bolt, puff or grenade touching the knight: shield, spin and dodges still count
+    const projectileHit = (w, x, y, vx, now, { wraps = false, dmg = null } = {}) => {
+      if (phase !== 'fighting' || me.dead || me.act === 'roll') return false;
+      const k = knightBox();
+      if (x < k.l || x > k.r || y < k.t || y > k.b) return false;
+      const dir = Math.sign(vx) || 1;
+      const head = y < me.y - BODY.head * s;
+      const shielded = me.state === 'block' && dir * me.dir < 0;
+      if (now < me.invulnUntil || (!wraps && (shielded || me.act === 'spin'))) {
+        if (!wraps) ricochet(x, y, now);
+        return true;
+      }
+      hurtKnight(dmg ?? (head ? w.head : w.dmg), x, y, dir, now);
+      return true;
+    };
+    // the first platform line crossed going down between two points, if any
+    const lineBelow = (x, y0, y1) => {
+      for (const p of platforms) {
+        if (x < p.x0 || x > p.x1) continue;
+        const h = heightAt(p, x);
+        if (y0 <= h && y1 >= h) return { p, h };
+      }
+      return null;
     };
 
     // a katana cut: three in a row, the third heavier
@@ -1044,6 +1074,22 @@ export default function Knight() {
       } else if (w.kind === 'disc') {
         playSfx('disc', { pan: panAt(m.x) });
         fireDisc(w, m, base, now);
+      } else if (w.kind === 'bolt') {
+        playSfx('crossbow', { pan: panAt(m.x) });
+        arrows.push({ x: m.x, y: m.y, vx: Math.cos(base) * w.speed, vy: Math.sin(base) * w.speed, until: now + 1600 });
+      } else if (w.kind === 'flame') {
+        playSfx('flame', { pan: panAt(m.x) });
+        for (let i = 0; i < 3; i++) {
+          const a = base + (Math.random() * 2 - 1) * 0.13;
+          const v = 520 + Math.random() * 120;
+          // only one puff of each burst can scorch him, the others are fire to look at
+          flames.push({ x: m.x, y: m.y, vx: Math.cos(a) * v + pl.vx * 0.5, vy: Math.sin(a) * v, life: w.range / v, max: w.range / v, hot: i === 0 });
+        }
+        if (flames.length > 140) flames.splice(0, flames.length - 140);
+      } else if (w.kind === 'grenade') {
+        playSfx('grenadeLaunch', { pan: panAt(m.x) });
+        const v = Math.min(w.speed, 260 + dist * 1.1);
+        grenades.push({ x: m.x, y: m.y, vx: Math.cos(base) * v, vy: Math.sin(base) * v - 160, at: now + w.fuse, bounces: 0 });
       } else if (w.kind === 'rocket') {
         playSfx('rpg', { pan: panAt(m.x) });
         rockets.push({ x: m.x, y: m.y, vx: Math.cos(base) * ROCKET_V, vy: Math.sin(base) * ROCKET_V, left: dist, a: base });
@@ -1075,16 +1121,20 @@ export default function Knight() {
       if (!silent && fightingNow()) playSfx('knightQuake', { pan: panAt(x) });
     };
 
-    const hurtKnight = (dmg, x, y, dir, now) => {
+    // quiet: damage over time (burning) that is not a hit of its own
+    const hurtKnight = (dmg, x, y, dir, now, quiet = false) => {
       const st = fight.get();
-      const hp = Math.max(0, st.knightHp - dmg);
+      // a young knight's armour is thinner: your hits count 40% more at level 0, as listed at level 10
+      const hp = Math.max(0, st.knightHp - dmg * (1.4 - 0.04 * brain.level));
       if (track) track.hitsTaken = (track.hitsTaken || 0) + dmg;
-      fight.set({ knightHp: hp, hits: st.hits + 1 });
-      me.flinch = now + 80;
-      hitMark = { until: now + 120, big: dmg > 1 };
-      burst(x, y, dmg > 1 ? 8 : 4, 0.7);
-      playSfx('hitKnight', { head: y < me.y - BODY.head * s, heavy: dmg >= 5, pan: panAt(x) });
-      me.hitTimes.push(now);
+      fight.set(quiet ? { knightHp: hp } : { knightHp: hp, hits: st.hits + 1 });
+      if (!quiet) {
+        me.flinch = now + 80;
+        hitMark = { until: now + 120, big: dmg > 1 };
+        burst(x, y, dmg > 1 ? 8 : 4, 0.7);
+        playSfx('hitKnight', { head: y < me.y - BODY.head * s, heavy: dmg >= 5, pan: panAt(x) });
+        me.hitTimes.push(now);
+      }
       while (me.hitTimes.length && me.hitTimes[0] < now - 900) me.hitTimes.shift();
       if (hp <= 0) {
         me.dead = true;
@@ -1119,7 +1169,7 @@ export default function Knight() {
       if (me.on && !me.act) me.x = clamp(me.x + dir * 2, me.on.x0 + 8, me.on.x1 - 8);
       const canGuard = me.on && (!me.act || me.act === 'recover');
       if (canGuard && me.hitTimes.length >= (brain.rush > 1.2 ? 3 : 4)) {
-        if (now > me.counterReady && Math.random() < brain.counter) {
+        if (can('counter') && now > me.counterReady && Math.random() < brain.counter) {
           me.act = 'counter';
           me.actUntil = now + 680;
           me.counterReady = now + (3800 - 1100 * brain.iq) * rage();
@@ -1179,7 +1229,7 @@ export default function Knight() {
       const ms = 430 * rage();
       // A feint: the blade flashes when a cut would normally fall, then it falls later.
       // He learns it against soldiers who parry.
-      const feint = weapon().kind === 'blade' ? Math.max(brain.feint, 0.12 + 0.3 * brain.iq) : brain.feint;
+      const feint = !can('feint') ? 0 : weapon().kind === 'blade' ? Math.max(brain.feint, 0.12 + 0.3 * brain.iq) : brain.feint;
       if (Math.random() < feint) {
         me.feint = now + ms;
         windup('windup', ms + 300 + Math.random() * 150, now);
@@ -1266,7 +1316,7 @@ export default function Knight() {
       const a = aimPage();
       return Math.abs(a.x - me.x) < 65 && a.y > me.y - 42 * s && a.y < me.y + 12;
     };
-    const rocketThreat = () => rockets.find((r) => {
+    const rocketThreat = () => [...rockets, ...grenades].find((r) => {
       if (r.seen) return false;
       const dx = me.x - r.x;
       const near = Math.hypot(dx, me.y - 14 * s - r.y) < 350 && Math.sign(dx) === Math.sign(r.vx);
@@ -1328,7 +1378,7 @@ export default function Knight() {
         if (now >= me.actUntil) {
           me.act = null;
           me.state = 'stand';
-          if (Math.abs(pl.x - me.x) < 260 && Math.abs(pl.y - me.y) < 40 && now > me.lanceReady) startLance(now);
+          if (can('lance') && Math.abs(pl.x - me.x) < 260 && Math.abs(pl.y - me.y) < 40 && now > me.lanceReady) startLance(now);
         }
         return;
       }
@@ -1609,20 +1659,20 @@ export default function Knight() {
       const bh = threatBlackHole();
       if (bh) {
         const away = Math.sign(me.x - bh.x) || -me.dir;
-        if (now > me.blinkReady && Math.random() < Math.max(0.55, B.blink)) {
+        if (can('blink') && now > me.blinkReady && Math.random() < Math.max(0.55, B.blink)) {
           const target = lineFor(pl.x, pl.y) || p;
           const behindX = pl.x - pl.dir * 26 * s;
           startBlink(now, Math.hypot(behindX - bh.x, heightAt(target, behindX) - bh.y) > bh.radius + 70 ? behindX : me.x + away * 220, target);
           return;
         }
-        if (now > me.rollReady) {
+        if (can('roll') && now > me.rollReady) {
           startRoll(away, now);
           return;
         }
       }
 
       // dodge: a rocket, bouncing disc, charging railgun, or sniper laser resting on him
-      if (now > me.rollReady || now > me.blinkReady) {
+      if (can('roll') && (now > me.rollReady || now > me.blinkReady)) {
         const threat = rocketThreat();
         if (threat && Math.random() < B.dodge) {
           if (now > me.rollReady) { startRoll(Math.sign(me.x - threat.x) || -me.dir, now); return; }
@@ -1633,7 +1683,7 @@ export default function Knight() {
         }
         if (chargingRailgun(now) && Math.random() < B.dodge) {
           const target = lineFor(pl.x, pl.y) || p;
-          if (now > me.blinkReady && Math.random() < B.blink) {
+          if (can('blink') && now > me.blinkReady && Math.random() < B.blink) {
             startBlink(now, pl.x - pl.dir * 24 * s, target);
             return;
           }
@@ -1645,34 +1695,34 @@ export default function Knight() {
       }
 
       // punish reloading aggressively with Shadow-Blink or Void Lance!
-      if (fight.get().reloading && adx > 90 && adx < 560) {
+      if (fight.get().reloading && B.level >= 6 && adx > 90 && adx < 560) {
         const target = lineFor(pl.x, pl.y);
-        if (target && now > me.blinkReady && roll(1.6 + B.blink * 2.4)) {
+        if (target && can('blink') && now > me.blinkReady && roll(1.6 + B.blink * 2.4)) {
           startBlink(now, pl.x - pl.dir * 20 * s, target);
           return;
         }
-        if (level && now > me.lanceReady && roll(1.8 * B.rush)) {
+        if (level && can('lance') && now > me.lanceReady && roll(1.8 * B.rush)) {
           startLance(now);
           return;
         }
       }
 
       // proactive Radiant Counter-Stance when soldier sprays rapid-fire weapons at mid-range
-      if (Math.abs(above) < 160 && ['auto', 'pellets', 'tesla', 'semi'].includes(held.kind) && (gun.firing || controls.fire) && adx > 75 && adx < 420 && now > me.counterReady && roll(0.45 + B.counter * 1.3)) {
+      if (Math.abs(above) < 160 && ['auto', 'pellets', 'tesla', 'semi'].includes(held.kind) && (gun.firing || controls.fire) && adx > 75 && adx < 420 && can('counter') && now > me.counterReady && roll(0.45 + B.counter * 1.3)) {
         startCounter(now);
         return;
       }
 
       // close enough to cut, or to shove with the shield
       if (adx < 17 * s && above > -10 && above < 30 * s && now > me.attackReady) {
-        if (now > me.bashReady && Math.random() < 0.24 + 0.22 * B.iq) startBash(now);
+        if (can('bash') && now > me.bashReady && Math.random() < 0.24 + 0.22 * B.iq) startBash(now);
         else startCombo(now);
         return;
       }
       // the soldier right above him: a rising cut
-      if (above > 40 && above < 230 && adx < 95 && now > me.riseReady && roll(1.8 + B.antiAir)) { startRise(now); return; }
+      if (can('rise') && above > 40 && above < 230 && adx < 95 && now > me.riseReady && roll(1.8 + B.antiAir)) { startRise(now); return; }
       // Shadow-Blink flank (works across elevations to immediately close gaps!)
-      if ((adx > 130 || Math.abs(above) > 120) && adx < 680 && Math.abs(above) < 620 && now > me.blinkReady && roll((0.45 + 0.9 * B.blink) * (me.phase >= 2 || Math.abs(above) > 140 ? 1.35 : 0.85))) {
+      if (can('blink') && (adx > 130 || Math.abs(above) > 120) && adx < 680 && Math.abs(above) < 620 && now > me.blinkReady && roll((0.45 + 0.9 * B.blink) * (me.phase >= 2 || Math.abs(above) > 140 ? 1.35 : 0.85))) {
         const target = lineFor(pl.x, pl.y);
         if (target) {
           startBlink(now, predict(B.lead * 0.4) - pl.dir * 22 * s, target);
@@ -1682,7 +1732,7 @@ export default function Knight() {
       // If the soldier is far away vertically, prioritize chasing instead of spamming ground attacks
       const farVert = Math.abs(above) > 170;
       // Void Lance piercing dash across the platform
-      if (!farVert && level && adx > 140 && adx < 540 && now > me.lanceReady && roll((0.55 + 0.65 * B.iq) * B.rush)) {
+      if (!farVert && level && can('lance') && adx > 140 && adx < 540 && now > me.lanceReady && roll((0.55 + 0.65 * B.iq) * B.rush)) {
         startLance(now);
         return;
       }
@@ -1693,18 +1743,18 @@ export default function Knight() {
         return;
       }
       // Diagonal X-Wave to catch jumpers and mid-range strafers
-      if (!farVert && (me.phase >= 2 || B.level >= 2) && adx > 120 && adx < 560 && now > me.crossReady && roll((0.6 + 0.5 * B.iq) * B.ranged)) {
+      if (!farVert && can('cross') && (me.phase >= 2 || B.level >= 7) && adx > 120 && adx < 560 && now > me.crossReady && roll((0.6 + 0.5 * B.iq) * B.ranged)) {
         startCross(now);
         return;
       }
       // daggers for a soldier who keeps his distance or camps on another line
-      if (Math.abs(above) < 320 && (me.phase >= 2 || B.level >= 1) && adx > 130 && now > me.daggerReady && roll((level ? 0.5 : 0.95) * B.ranged)) {
+      if (Math.abs(above) < 320 && (me.phase === 3 || (me.phase === 2 && B.level >= 3) || B.level >= 8) && adx > 130 && now > me.daggerReady && roll((level ? 0.5 : 0.95) * B.ranged)) {
         windup('dagger-windup', 350 * rage(), now);
         me.daggerReady = now + 2800 * rage();
         return;
       }
       // Meteor Apex Slam (Phase 2+ or clever knight, within reachable height)
-      if ((me.phase >= 2 || B.level >= 3) && adx < 500 && above > -120 && above < 320 && now > me.meteorReady && roll(me.phase === 3 ? 0.85 : 0.55)) {
+      if (can('meteor') && me.phase >= 2 && adx < 500 && above > -120 && above < 320 && now > me.meteorReady && roll(me.phase === 3 ? 0.85 : 0.55)) {
         const target = lineFor(pl.x, pl.y);
         if (target) {
           startMeteor(now, target);
@@ -1731,7 +1781,7 @@ export default function Knight() {
         me.spinReady = now + 4200;
         return;
       }
-      if (!farVert && (me.phase === 3 || (me.phase === 2 && B.level >= 3)) && now > me.rainReady && roll(0.55)) {
+      if (!farVert && can('rain') && me.phase === 3 && now > me.rainReady && roll(0.55)) {
         windup('rain-windup', 600, now);
         me.state = 'victory';
         return;
@@ -1742,7 +1792,7 @@ export default function Knight() {
       if (target && (target.el !== p.el || target.edge !== p.edge)) moveToward(target, predict(B.lead * 0.5), speed * 1.45, dt, now);
       else if (!(adx > 12 * s && walk(clamp(pl.x - me.dir * 10 * s, p.x0 + 8, p.x1 - 8), speed, dt))) me.state = 'stand';
       // a clever knight rolls in to close a long gap
-      if (!me.act && B.iq > 0.2 && level && adx > 240 && now > me.rollReady && roll(0.6 * B.iq)) startRoll(me.dir, now);
+      if (!me.act && can('roll') && level && adx > 240 && now > me.rollReady && roll(0.6 * B.iq)) startRoll(me.dir, now);
     };
 
     // back into view from the top of the screen, a little way from the soldier
@@ -1786,12 +1836,15 @@ export default function Knight() {
       if (next === 'intro') {
         baseMemory = fight.get().memory || loadMemory();
         brain = think(baseMemory);
-        fight.set({ knightLevel: brain.level, lesson: brain.lesson });
+        fight.set({ knightLevel: brain.level, lesson: brain.lesson, nextSkill: brain.next });
         track = { seconds: 0, weapons: {}, rangeSum: 0, rangeN: 0, jumps: 0, dashes: 0, parries: 0, reloads: 0, airFrames: 0, totalFrames: 0, hitsTaken: 0, done: false };
         daggers.length = 0;
         swords.length = 0;
         blackholes.length = 0;
         discs.length = 0;
+        arrows.length = 0;
+        flames.length = 0;
+        grenades.length = 0;
         bolts.length = 0;
         reflected.length = 0;
         me.trail = [];
@@ -1829,6 +1882,8 @@ export default function Knight() {
         me.act = null;
         me.phase = 1;
         me.flinch = 0;
+        me.burnUntil = 0;
+        me.burnTick = 0;
         me.hitTimes = [];
         me.invulnUntil = 0;
         me.attackReady = now + 800;
@@ -1857,6 +1912,9 @@ export default function Knight() {
         swords.length = 0;
         blackholes.length = 0;
         discs.length = 0;
+        arrows.length = 0;
+        flames.length = 0;
+        grenades.length = 0;
         reflected.length = 0;
       } else if (next === 'won') {
         stopAllLoops();
@@ -1869,6 +1927,9 @@ export default function Knight() {
         swords.length = 0;
         blackholes.length = 0;
         discs.length = 0;
+        arrows.length = 0;
+        flames.length = 0;
+        grenades.length = 0;
         reflected.length = 0;
       } else if (next === 'idle') {
         stopAllLoops();
@@ -1886,6 +1947,9 @@ export default function Knight() {
         swords.length = 0;
         blackholes.length = 0;
         discs.length = 0;
+        arrows.length = 0;
+        flames.length = 0;
+        grenades.length = 0;
         bolts.length = 0;
         reflected.length = 0;
       }
@@ -1994,13 +2058,16 @@ export default function Knight() {
         counter: 0.18 + 0.52 * iq,
         blink: 0.22 + 0.58 * iq,
         lesson: level ? 'general' : 'first',
+        skills: skillsAt(level),
+        next: nextSkill(level),
       };
       if (!level) return b;
       if ((memory.reloads || 0) > 2.2) { b.rush += 0.45; b.blink += 0.2; b.lesson = 'reload'; }
       if (memory.jumps > 20 || (memory.airRatio || 0) > 0.38) { b.antiAir = 1.2 + 1.8 * iq; b.lesson = 'jumps'; }
       if (memory.range > 410) { b.ranged = 1.6 + 1.1 * iq; b.blink += 0.18; b.lesson = 'range'; }
-      if (['ak', 'uzi', 'deagle'].includes(fav)) { b.rush = 1.35 + 0.65 * iq; b.counter += 0.18; b.lesson = fav; }
-      if (fav === 'shotgun') { b.ranged = 1.8 + iq; b.lesson = fav; }
+      if (['ak', 'uzi', 'deagle', 'minigun'].includes(fav)) { b.rush = 1.35 + 0.65 * iq; b.counter += 0.18; b.lesson = fav; }
+      if (fav === 'shotgun' || fav === 'flamer') { b.ranged = 1.8 + iq; b.lesson = fav; }
+      if (fav === 'crossbow' || fav === 'launcher') { b.dodge += 0.24; b.rush = 1.25 + 0.5 * iq; b.lesson = fav; }
       if (fav === 'sniper') { b.dodge += 0.22; b.rush = 1.3 + 0.55 * iq; b.blink += 0.16; b.lesson = fav; }
       if (fav === 'rpg') { b.dodge += 0.28; b.lesson = fav; }
       if (fav === 'blackhole') { b.blink += 0.3; b.dodge += 0.2; b.lesson = fav; }
@@ -2008,6 +2075,9 @@ export default function Knight() {
       if (fav === 'tesla') { b.ranged = 1.7 + iq; b.counter += 0.2; b.lesson = fav; }
       if (fav === 'disc') { b.dodge += 0.22; b.antiAir += 0.6; b.lesson = fav; }
       if (fav === 'katana' || memory.parries > 1.3) { b.feint = 0.24 + 0.5 * iq; b.lesson = 'parry'; }
+      // he only talks about a lesson he has the move for
+      const needs = { jumps: 'rise', parry: 'feint', reload: 'blink', sniper: 'roll', rpg: 'roll', disc: 'roll', blackhole: 'blink', railgun: 'blink', crossbow: 'roll', launcher: 'roll' };
+      if (needs[b.lesson] && !b.skills.has(needs[b.lesson])) b.lesson = 'general';
       b.dodge = Math.min(0.92, b.dodge);
       b.counter = Math.min(0.85, b.counter);
       b.blink = Math.min(0.9, b.blink);
@@ -2050,7 +2120,7 @@ export default function Knight() {
       drawLine(sh.x, sh.y, g.px, g.py, s, cell); // the arm
       const st = fight.get();
       const p = reloadProgress(now);
-      const hideMag = w.kind === 'rocket'
+      const hideMag = w.kind === 'rocket' || w.kind === 'bolt'
         ? st.ammo <= 0 && (!st.reloading || p < 0.6)
         : ['blackhole', 'railgun', 'tesla', 'disc'].includes(w.kind)
           ? false
@@ -2306,6 +2376,30 @@ export default function Knight() {
 
       for (const w of waves) drawWave(w);
       for (const r of rockets) drawRocket(r);
+      for (const b of arrows) {
+        const a = Math.atan2(b.vy, b.vx);
+        drawLine(b.x - Math.cos(a) * 9 * s, b.y - Math.sin(a) * 9 * s, b.x, b.y, s, cell);
+        drawLine(b.x - Math.cos(a) * 9 * s - Math.sin(a) * 1.5 * s, b.y - Math.sin(a) * 9 * s + Math.cos(a) * 1.5 * s,
+          b.x - Math.cos(a) * 7 * s, b.y - Math.sin(a) * 7 * s, s, cell);
+      }
+      for (const f of flames) {
+        // a ragged ball of fire that grows and thins out as it burns away
+        const t = 1 - f.life / f.max;
+        const r = (2 + t * 7) * s;
+        const n = Math.round(10 - t * 6);
+        for (let k = 0; k < n; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.random() * r;
+          ctx.fillRect(Math.round((f.x + Math.cos(a) * d - window.scrollX) * dpr), Math.round((f.y + Math.sin(a) * d - window.scrollY) * dpr), cell, cell);
+        }
+      }
+      for (const g of grenades) {
+        const blink = (g.at - now) < 350 && Math.floor(now / 60) % 2;
+        for (const [ox, oy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1], [0, -2]]) {
+          if (blink && ox === 0 && oy === 0) continue;
+          ctx.fillRect(Math.round((g.x + ox * s - window.scrollX) * dpr), Math.round((g.y + oy * s - window.scrollY) * dpr), cell, cell);
+        }
+      }
       for (const bh of blackholes) drawBlackHole(bh, now);
       for (const d of discs) drawDisc(d, now);
       for (const bolt of bolts) drawBolt(bolt);
@@ -2356,9 +2450,29 @@ export default function Knight() {
     };
 
     // ── loop ───────────────────────────────────────────────────
+    // the HUD steps aside: it fades and lets clicks through while a fighter is behind it
+    let hudAt = 0;
+    const hudDodge = (now) => {
+      if (now < hudAt) return;
+      hudAt = now + 120;
+      const hud = document.querySelector('.fight-hud');
+      if (!hud) return;
+      let behind = false;
+      if (phase !== 'idle') {
+        const r = hud.getBoundingClientRect();
+        const sx = window.scrollX;
+        const sy = window.scrollY;
+        const pad = 28;
+        const under = (b) => b.r - sx > r.left - pad && b.l - sx < r.right + pad && b.b - sy > r.top - pad && b.t - sy < r.bottom + pad;
+        behind = (pl.active && under(playerBox())) || (!me.dead && under(knightBox()));
+      }
+      if (behind !== hud.classList.contains('is-behind')) hud.classList.toggle('is-behind', behind);
+    };
+
     const update = (now, dt) => {
       frameCount++;
       if (frameCount % (fightingNow() ? 4 : 30) === 0) platforms = readPlatforms();
+      hudDodge(now);
 
       // Smoothed signed scroll velocity: clamp single-frame anchor jumps so `still` recovers promptly.
       const y = window.scrollY;
@@ -2473,8 +2587,12 @@ export default function Knight() {
             }
           } else {
             stopChargeLoop();
+            if (!firing) gun.spinStart = 0;
+            else if (!gun.spinStart) gun.spinStart = now;
             if (firing && now >= gun.next) {
-              gun.next = now + w.rate;
+              // the minigun's barrels spin up while the trigger is held
+              const spun = w.spinUp ? clamp((now - gun.spinStart) / w.spinUp, 0, 1) : 1;
+              gun.next = now + (w.spinUp ? w.slowRate + (w.rate - w.slowRate) * spun : w.rate);
               fire(now);
             }
           }
@@ -2732,13 +2850,7 @@ export default function Knight() {
         if (baseMemory && track.seconds >= 2.5 && now - me.lastAdaptAt >= 2600) {
           me.lastAdaptAt = now;
           const adapted = think(adaptLive(baseMemory, track));
-          if (adapted.level > brain.level) {
-            me.bangUntil = Math.max(me.bangUntil, now + 750);
-            playSfx('knightLevelUp', { pan: panAt(me.x) });
-          }
-          if (adapted.level !== brain.level || adapted.lesson !== brain.lesson) {
-            fight.set({ knightLevel: adapted.level, lesson: adapted.lesson });
-          }
+          if (adapted.lesson !== brain.lesson) fight.set({ lesson: adapted.lesson });
           brain = adapted;
         }
       }
@@ -2763,6 +2875,75 @@ export default function Knight() {
           explode(r.x, r.y, now);
           rockets.splice(i, 1);
         } else if (cx < -200 || cx > vw + 200 || cy < -200 || cy > vh + 200) rockets.splice(i, 1);
+      }
+      // crossbow bolts: they drop, stick in the page, and a head shot pins him
+      for (let i = arrows.length - 1; i >= 0; i--) {
+        const b = arrows[i];
+        const steps = 3;
+        let gone = false;
+        for (let k = 0; k < steps && !gone; k++) {
+          const py = b.y;
+          b.vy += G * 0.32 * (dt / steps);
+          b.x += b.vx * (dt / steps);
+          b.y += b.vy * (dt / steps);
+          const w = WEAPON.crossbow;
+          if (projectileHit(w, b.x, b.y, b.vx, now)) {
+            if (b.y < me.y - BODY.head * s && !me.dead) { stagger(now, 900); burst(b.x, b.y, 10, 0.9); }
+            gone = true;
+          } else if (b.vy > 0 && lineBelow(b.x, py, b.y)) {
+            damageAt(b.x, b.y, 'bolt', Math.sign(b.vx) || 1, Math.atan2(b.vy, b.vx), 0.8);
+            burst(b.x, b.y, 3, 0.4);
+            gone = true;
+          }
+        }
+        const cx = b.x - window.scrollX;
+        if (gone || now > b.until || cx < -200 || cx > vw + 200) arrows.splice(i, 1);
+      }
+      // flame puffs slow down, swell and burn out; the hot one sets him alight
+      for (let i = flames.length - 1; i >= 0; i--) {
+        const f = flames[i];
+        f.vx *= 1 - Math.min(1, dt * 2.2);
+        f.vy = f.vy * (1 - Math.min(1, dt * 2.2)) - 140 * dt;
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        f.life -= dt;
+        if (f.hot && projectileHit(WEAPON.flamer, f.x, f.y, f.vx, now, { wraps: true })) {
+          f.hot = false;
+          me.burnUntil = now + WEAPON.flamer.burn;
+        }
+        if (f.life <= 0) {
+          if (f.hot && Math.random() < 0.08) damageAt(f.x, f.y, 'crack', Math.sign(f.vx) || 1, Math.atan2(f.vy, f.vx), 0.6);
+          flames.splice(i, 1);
+        }
+      }
+      if (phase === 'fighting' && !me.dead && now < (me.burnUntil || 0) && now > (me.burnTick || 0)) {
+        me.burnTick = now + 320;
+        hurtKnight(0.35, me.x, me.y - 20 * s, 1, now, true);
+        bits.push({ x: me.x + (Math.random() - 0.5) * 18 * s, y: me.y - Math.random() * 30 * s, vx: 0, vy: -120, life: 0.35 });
+      }
+      // grenades: lobbed, bounce on the lines, burst on him or when the fuse runs out
+      for (let i = grenades.length - 1; i >= 0; i--) {
+        const g = grenades[i];
+        const py = g.y;
+        g.vy += G * 0.75 * dt;
+        g.x += g.vx * dt;
+        g.y += g.vy * dt;
+        const w = WEAPON.launcher;
+        const k = knightBox();
+        const onKnight = phase === 'fighting' && !me.dead && me.act !== 'roll' && g.x > k.l && g.x < k.r && g.y > k.t && g.y < k.b;
+        const hit = g.vy > 0 ? lineBelow(g.x, py, g.y) : null;
+        if (hit) {
+          g.y = hit.h - 1;
+          g.bounces++;
+          g.vy = g.bounces > 2 ? 0 : -g.vy * 0.42;
+          g.vx *= g.bounces > 2 ? 0.5 : 0.72;
+          if (g.bounces <= 2) playSfx('discBounce', { pan: panAt(g.x) });
+        }
+        const cy = g.y - window.scrollY;
+        if (onKnight || now >= g.at) {
+          explode(g.x, g.y, now, w);
+          grenades.splice(i, 1);
+        } else if (cy > vh + 400) grenades.splice(i, 1);
       }
       for (let i = blasts.length - 1; i >= 0; i--) if (now - blasts[i].at > 280) blasts.splice(i, 1);
       for (let i = tracers.length - 1; i >= 0; i--) if (now > tracers[i].until) tracers.splice(i, 1);
@@ -2826,7 +3007,7 @@ export default function Knight() {
     };
     const onKey = (e) => {
       if (!fightingNow()) return;
-      const slot = WEAPONS.find((w) => w.key === e.key);
+      const slot = WEAPONS.find((w) => w.key === e.key.toLowerCase());
       if (slot) {
         e.preventDefault();
         swap(slot.id, clock());

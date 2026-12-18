@@ -1,14 +1,36 @@
 // What the knight remembers between fights, kept in this browser only.
-// He learns rapidly — both mid-fight and across fights — tracking weapon
-// preferences, combat distance, jumping, dashing, parrying, reloads, and
-// exotic weapon habits (black holes, railgun charges, lightning, ricochets).
+// He climbs one level at a time: a fight you win teaches him a full level,
+// a fight he wins only half of one. Each level unlocks one new move (SKILLS),
+// so the fight gets harder step by step instead of all at once. Within a
+// fight he still adapts his tactics to your weapon, but his level stays put.
 
 const KEY = 'knight-memory-v2';
 export const MAX_LEVEL = 10;
 
+// Which move he learns at which level. Level 0 is the plain knight: cuts,
+// lunges, and the phase 2/3 slam, waves, spin and daggers.
+export const SKILLS = [
+  { level: 1, id: 'roll', tr: 'Yuvarlanma', en: 'Roll' },
+  { level: 2, id: 'bash', tr: 'Kalkan darbesi', en: 'Shield bash' },
+  { level: 3, id: 'rise', tr: 'Yukarı kesiş', en: 'Rising cut' },
+  { level: 4, id: 'cross', tr: 'Çapraz dalga', en: 'Cross wave' },
+  { level: 5, id: 'counter', tr: 'Karşı duruş', en: 'Counter stance' },
+  { level: 6, id: 'blink', tr: 'Gölge ışınlanma', en: 'Shadow blink' },
+  { level: 7, id: 'feint', tr: 'Çalım', en: 'Feint' },
+  { level: 8, id: 'lance', tr: 'Boşluk mızrağı', en: 'Void lance' },
+  { level: 9, id: 'meteor', tr: 'Meteor dalışı', en: 'Meteor dive' },
+  { level: 10, id: 'rain', tr: 'Kılıç yağmuru', en: 'Sword rain' },
+];
+export const skillsAt = (level) => new Set(SKILLS.filter((k) => k.level <= level).map((k) => k.id));
+export const nextSkill = (level) => SKILLS.find((k) => k.level > level) || null;
+
+// XP a finished fight is worth: winning teaches him most
+const XP = { won: 1, lost: 0.5, idle: 0.25 };
+
 const blank = () => ({
+  curve: 2,
   fights: 0,
-  xp: 0, // faster leveling: +2..3 per fight + live mid-fight adaptation
+  xp: 0,
   playerWins: 0,
   knightWins: 0,
   weapons: {}, // seconds held, fading smoothly across fights
@@ -26,7 +48,12 @@ export function loadMemory() {
     if (!raw) return blank();
     const parsed = JSON.parse(raw);
     const merged = { ...blank(), ...parsed };
-    if (!merged.xp && merged.fights) merged.xp = merged.fights * 2;
+    // memories from the old, steep curve are re-scored on the gentle one
+    if (parsed.curve !== 2) {
+      const quits = Math.max(0, (merged.fights || 0) - (merged.playerWins || 0) - (merged.knightWins || 0));
+      merged.xp = Math.min(MAX_LEVEL, (merged.playerWins || 0) * XP.won + (merged.knightWins || 0) * XP.lost + quits * XP.idle);
+      merged.curve = 2;
+    }
     return merged;
   } catch {
     return blank();
@@ -53,8 +80,7 @@ export function forgetMemory() {
 
 export const levelOf = (memory) => {
   if (!memory) return 0;
-  const raw = memory.xp ?? (memory.fights || 0) * 2;
-  return Math.min(MAX_LEVEL, Math.floor(raw));
+  return Math.min(MAX_LEVEL, Math.floor((memory.xp || 0) + 1e-6));
 };
 
 export function favouriteWeapon(memory, minSec = 2.5) {
@@ -70,7 +96,7 @@ export function favouriteWeapon(memory, minSec = 2.5) {
 }
 
 // Blend live mid-fight session telemetry with stored memory without mutating storage,
-// so the knight actively learns and adapts *during* a single fight.
+// so the knight adapts his tactics *during* a fight. His level does not change here.
 export function adaptLive(memory, session) {
   const base = memory || blank();
   if (!session || session.seconds < 2.5) return base;
@@ -81,11 +107,8 @@ export function adaptLive(memory, session) {
   for (const [id, sec] of Object.entries(session.weapons || {})) {
     weapons[id] = (weapons[id] || 0) * 0.45 + sec * 1.4;
   }
-  // Gains up to +3 live adaptation levels during a single fight
-  const liveXpBonus = Math.min(3, Math.floor(session.seconds / 7) + (session.hitsTaken >= 20 ? 1 : 0));
   return {
     ...base,
-    xp: Math.min(MAX_LEVEL, (base.xp || base.fights * 2) + liveXpBonus),
     weapons,
     range: session.rangeN ? mix(base.range, session.rangeSum / session.rangeN) : base.range,
     jumps: mix(base.jumps, session.jumps / minutes),
@@ -98,18 +121,18 @@ export function adaptLive(memory, session) {
 
 // session: { seconds, weapons, rangeSum, rangeN, jumps, dashes, parries, reloads, airFrames, totalFrames }
 export function learn(memory, session, result) {
-  if (!session || session.seconds < 3) return memory; // learns even from brief skirmishes
+  if (!session || session.seconds < 8) return memory; // a few seconds teach him nothing
   const mix = (old, now, a = 0.65) => old * (1 - a) + now * a;
   const minutes = Math.max(session.seconds / 60, 0.08);
   const weapons = {};
   for (const [id, sec] of Object.entries(memory.weapons || {})) weapons[id] = sec * 0.45;
   for (const [id, sec] of Object.entries(session.weapons || {})) weapons[id] = (weapons[id] || 0) + sec;
-  // Fast XP gain: +2 per fight, +3 if the player won or fought > 25s
-  const xpGain = result === 'won' ? 3 : session.seconds > 20 ? 2.5 : 2;
+  const xpGain = result === 'idle' && session.seconds < 20 ? 0 : XP[result] ?? 0;
   const next = {
     ...memory,
+    curve: 2,
     fights: (memory.fights || 0) + 1,
-    xp: Math.min(MAX_LEVEL, (memory.xp || (memory.fights || 0) * 2) + xpGain),
+    xp: Math.min(MAX_LEVEL, (memory.xp || 0) + xpGain),
     playerWins: (memory.playerWins || 0) + (result === 'won' ? 1 : 0),
     knightWins: (memory.knightWins || 0) + (result === 'lost' ? 1 : 0),
     weapons,

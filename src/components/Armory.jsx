@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { WEAPONS, WEAPON } from '../game/weapons';
 import { KNIGHT_MAX, PHASE_AT, PLAYER_MAX, MOBILE_FIGHT_QUERY, controls, fight, forgetKnight, isFightDisabledOnDevice, selectWeapon, startFight, stopFight, useFight } from '../game/fightStore';
-import { MAX_LEVEL, levelOf } from '../game/knightMemory';
+import { MAX_LEVEL, levelOf, nextSkill } from '../game/knightMemory';
 import { repairSite } from '../game/damage';
 import { unlockAudio, playSfx, toggleMute, useFightMute } from '../game/fightAudio';
 
@@ -33,6 +33,10 @@ function lessonText(lesson, tr) {
     case 'ak':
     case 'uzi':
     case 'deagle': return tr ? `${gun} ateşini çözdü — yansıtma kalkanıyla mermilerini sana geri gönderiyor.` : `Solved your ${gun} — raising a deflect stance to bounce bolts back at you.`;
+    case 'minigun': return tr ? 'Minigun dönmeye başlamadan üstüne atılıyor.' : 'He charges before your minigun spins up.';
+    case 'crossbow': return tr ? 'Okunun düşüşünü okuyor; yuvarlanıp altından geçiyor.' : 'He reads your bolt drop and rolls under it.';
+    case 'flamer': return tr ? 'Alevin menzilini öğrendi; uzak durup hançer atıyor.' : 'He learned your flame range; he keeps away and throws daggers.';
+    case 'launcher': return tr ? 'Bombaları görünce yuvarlanıp kaçıyor.' : 'He rolls clear of your grenades.';
     case 'shotgun': return tr ? 'Pompalından uzaklaşıp delici mızrak hamlesi ve hançerle karşılık veriyor.' : 'Keeps out of shotgun reach and counters with piercing lances and daggers.';
     case 'sniper': return tr ? 'Lazerini okudu — atış anında arkana gölge ışınlanması atıyor.' : 'Reads your laser — shadow-blinking behind you the moment you line up.';
     case 'rpg': return tr ? 'Roketlerini yuvarlanarak atlatıp arkana ışınlanıyor.' : 'Rolls clear of your rockets and blinks behind you.';
@@ -80,6 +84,8 @@ export function Armory({ tr }) {
   const { phase, weapon, memory } = useFight();
   if (noMotion || mobile) return null;
   const met = memory?.fights || 0;
+  const lvl = levelOf(memory);
+  const next = nextSkill(lvl);
   const busy = phase === 'intro' || phase === 'fighting';
   const lang = tr ? 'tr' : 'en';
   const chosen = WEAPON[weapon];
@@ -93,8 +99,8 @@ export function Armory({ tr }) {
         </p>
         <p className="armory-text">
           {tr
-            ? 'Raftan bir silah seç — klasiklerden kara delik topuna, raylı tüfekten Tesla bobinine kadar — ve sayfanın çizgilerinde tüm site boyunca savaş. A ve D ile yürü, W ya da boşlukla zıpla (havada bir kez daha), S ile aşağı in, Shift ile atıl. Fareyle nişan al, basılı tutarak ateş/şarj et, R ile şarjör değiştir. 1–9, 0, - tuşları, Q/E ya da fare tekerleği silah değiştirir. Şövalye savaş sırasında bile seni hızla öğrenir.'
-            : 'Pick a weapon from the rack — from classics to a Black Hole Gun, Railgun, Tesla Coil and Quantum Disc — and fight across the whole page. Move with A/D, jump with W or Space (plus an air jump), drop with S, dash with Shift. Aim with the mouse, hold to fire or charge, press R to reload. Keys 1–9, 0, -, Q/E or the mouse wheel switch weapons. The knight adapts to you rapidly even mid-fight.'}
+            ? 'Raftan bir silah seç ve sayfanın çizgilerinde, sitenin her yerinde şövalyeyle dövüş. A ve D ile yürü, W ya da boşlukla zıpla (havada bir kez daha), S ile aşağı in, Shift ile atıl. Fareyle nişan al, basılı tutarak ateş et ya da şarj et, R ile şarjör değiştir. 1–9, 0, -, Z, X, C, V tuşları, Q/E ya da fare tekerleği silah değiştirir. Şövalye her dövüşte biraz daha çok şey öğrenir.'
+            : 'Pick a weapon from the rack and fight the knight across the whole page, on its lines. Move with A/D, jump with W or Space (plus an air jump), drop with S, dash with Shift. Aim with the mouse, hold to fire or charge, press R to reload. Keys 1–9, 0, -, Z, X, C, V, Q/E or the mouse wheel switch weapons. The knight learns a little more every fight.'}
         </p>
       </div>
       <ul className="rack" aria-label={tr ? 'Silah rafı' : 'Weapon rack'}>
@@ -112,7 +118,7 @@ export function Armory({ tr }) {
               }}
             >
               <WeaponArt weapon={w} />
-              <span className="rack-name"><span className="rack-key">{w.key}</span>{w.name[lang]}</span>
+              <span className="rack-name"><span className="rack-key">{w.key.toUpperCase()}</span>{w.name[lang]}</span>
             </button>
           </li>
         ))}
@@ -147,8 +153,8 @@ export function Armory({ tr }) {
       {met > 0 && (
         <p className="rack-memory">
           {tr
-            ? `Şövalye seninle ${met} kez dövüştü ve her seferinde öğreniyor: seviye ${levelOf(memory)}/${MAX_LEVEL}. Sen ${memory.playerWins}, o ${memory.knightWins} kazandı.`
-            : `The knight has fought you ${met} ${met === 1 ? 'time' : 'times'} and learns every time: level ${levelOf(memory)}/${MAX_LEVEL}. You won ${memory.playerWins}, he won ${memory.knightWins}.`}{' '}
+            ? `Şövalye seviye ${lvl}/${MAX_LEVEL}. Onu yendiğin her dövüşte bir seviye, seni yendiğinde yarım seviye atlar ve her seviyede yeni bir hareket öğrenir. ${next ? `Sıradaki hareketi: ${next.tr}.` : 'Bütün hareketlerini öğrendi.'} Sen ${memory.playerWins}, o ${memory.knightWins} kazandı.`
+            : `The knight is level ${lvl}/${MAX_LEVEL}. He climbs a level each time you beat him, half a level each time he beats you, and learns one new move per level. ${next ? `Next move: ${next.en}.` : 'He knows every move.'} You won ${memory.playerWins}, he won ${memory.knightWins}.`}{' '}
           <button type="button" className="link" onClick={forgetKnight} disabled={busy}>
             {tr ? 'Hafızasını sil' : 'Wipe his memory'}
           </button>
@@ -160,7 +166,7 @@ export function Armory({ tr }) {
 
 function Pips({ value, max, label }) {
   return (
-    <span className="hud-pips" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}>
+    <span className="hud-pips" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(value)}>
       {Array.from({ length: max }, (_, i) => <i key={i} className={i < value ? '' : 'is-empty'} />)}
     </span>
   );
@@ -169,7 +175,7 @@ function Pips({ value, max, label }) {
 // The knight's health, with a notch where each new phase begins.
 function Meter({ value, max, label }) {
   return (
-    <span className="hud-meter" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}>
+    <span className="hud-meter" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(value)}>
       <i style={{ inlineSize: `${(value / max) * 100}%` }} />
       {PHASE_AT.slice(1).map((at) => <b key={at} style={{ insetInlineStart: `${(at / max) * 100}%` }} />)}
     </span>
@@ -210,9 +216,7 @@ export function FightHud({ tr }) {
     </button>
   );
   if (live) {
-    message = phase === 'intro'
-      ? (tr ? 'Şövalye geliyor.' : 'The knight is coming.')
-      : (tr ? 'A/D yürü, W zıpla, Shift atıl, tıkla/basılı tut saldır, 1–9/0/- silah, R şarjör, Esc bırak.' : 'A/D move, W jump, Shift dash, hold to fire/charge, 1–9/0/- weapons, R reload, Esc to stop.');
+    message = phase === 'intro' ? (tr ? 'Şövalye geliyor.' : 'The knight is coming.') : null;
     actions = <><button type="button" className="link" onClick={stopFight}>{tr ? 'Bırak' : 'Stop'}</button>{muteBtn}</>;
   } else if (phase === 'won') {
     message = tr
@@ -238,10 +242,9 @@ export function FightHud({ tr }) {
             </div>
             <p className="hud-phase" key={knightPhase}>
               {tr ? `Faz ${knightPhase}: ${phaseName}` : `Phase ${knightPhase}: ${phaseName}`}
+              <span className="hud-level">{tr ? `Seviye ${knightLevel}/${MAX_LEVEL}` : `Level ${knightLevel}/${MAX_LEVEL}`}</span>
             </p>
-            <p className="hud-lesson">
-              {tr ? `Seviye ${knightLevel}/${MAX_LEVEL}. ` : `Level ${knightLevel}/${MAX_LEVEL}. `}{lessonText(lesson, tr)}
-            </p>
+            {live && <p className="hud-lesson hud-fade" key={`lesson-${lesson}`}>{lessonText(lesson, tr)}</p>}
             <div className="hud-row">
               <span>{tr ? 'Sen' : 'You'}</span>
               <Pips value={playerHp} max={PLAYER_MAX} label={tr ? 'Senin canın' : 'Your health'} />
@@ -263,13 +266,18 @@ export function FightHud({ tr }) {
                   title={w.name[lang]}
                   onClick={() => { if (fight.get().phase === 'fighting' || fight.get().phase === 'intro') controls.pick = w.id; else selectWeapon(w.id); }}
                 >
-                  {w.key}
+                  {w.key.toUpperCase()}
                 </button>
               ))}
             </div>
           </>
         )}
-        <p className="hud-msg" aria-live="polite">{message}</p>
+        {phase === 'fighting' && (
+          <p className="hud-help hud-fade">
+            {tr ? 'A/D yürü, W zıpla, Shift atıl, basılı tut saldır, Q/E ya da tuşlar silah, R şarjör, Esc bırak.' : 'A/D move, W jump, Shift dash, hold to attack, Q/E or keys switch weapons, R reload, Esc to stop.'}
+          </p>
+        )}
+        {message && <p className="hud-msg" aria-live="polite">{message}</p>}
         <div className="hud-actions">{actions}</div>
       </div>
     </>

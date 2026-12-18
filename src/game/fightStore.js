@@ -5,11 +5,11 @@ import { loadMemory, forgetMemory as wipe } from './knightMemory';
 // Shared state for the knight fight: the game loop writes it,
 // the footer armory and the HUD read it.
 
-export const KNIGHT_MAX = 240;
+export const KNIGHT_MAX = 150;
 export const PLAYER_MAX = 7;
 
 // The knight fights in three phases, entered at these health values.
-export const PHASE_AT = [KNIGHT_MAX, 160, 80];
+export const PHASE_AT = [KNIGHT_MAX, 100, 50];
 export const phaseFor = (hp) => (hp > PHASE_AT[1] ? 1 : hp > PHASE_AT[2] ? 2 : 3);
 
 let state = {
@@ -27,6 +27,7 @@ let state = {
   memory: typeof window === 'undefined' ? null : loadMemory(), // what the knight remembers of you
   knightLevel: 0, // this fight's level, from that memory
   lesson: null, // what he learned to counter, shown in the HUD
+  nextSkill: null, // the move he learns at his next level
 };
 const listeners = new Set();
 

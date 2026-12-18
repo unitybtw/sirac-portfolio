@@ -817,17 +817,18 @@ html[data-theme='dark'] .theme-swatch { transform: rotate(180deg); }
 .rack-note b { color: var(--ink); font-weight: 600; }
 .rack-memory { grid-column: 4 / -1; margin-top: 1rem; font-size: 0.875rem; color: var(--muted); }
 .rack-memory .link { margin-left: 0.25rem; }
-.hud-lesson { max-inline-size: 34ch; font-size: 0.8125rem; color: var(--muted); }
+.hud-lesson { color: var(--muted); }
 
 .hud-slots { display: flex; gap: 2px; }
 .hud-slots button {
   flex: 1;
-  min-block-size: 1.6rem;
+  min-block-size: 1.35rem;
+  padding: 0;
   border: 1px solid var(--ink);
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
 }
 .hud-slots button[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
@@ -853,19 +854,28 @@ html.is-fighting .fight-pad * { cursor: pointer !important; }
 
 .fight-hud {
   position: fixed;
-  left: var(--margin);
+  left: 1rem;
   bottom: 1rem;
   z-index: 55;
   display: grid;
-  gap: 0.45rem;
-  min-inline-size: 17.5rem;
-  padding: 0.8rem 0.9rem 0.6rem;
+  gap: 0.35rem;
+  inline-size: 15.5rem;
+  padding: 0.6rem 0.7rem 0.45rem;
   background: var(--bg);
   color: var(--ink);
   border: 1px solid var(--ink);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
+  transition: opacity 0.18s ease;
 }
-.hud-row { display: grid; grid-template-columns: 4.5rem 1fr; align-items: center; gap: 0.5rem; font-weight: 600; }
+/* a fighter is behind it: almost gone, and clicks fall through to the fight */
+.fight-hud.is-behind { opacity: 0.14; pointer-events: none; }
+.fight-hud.is-behind * { pointer-events: none; }
+.hud-row { display: grid; grid-template-columns: 3.6rem 1fr; align-items: center; gap: 0.5rem; font-weight: 600; }
+.hud-level { float: right; font-weight: 400; color: var(--muted); }
+.hud-help { color: var(--muted); }
+/* the lesson and the controls show for a few seconds, then fold away */
+.hud-fade { max-block-size: 5em; overflow: hidden; animation: hud-fade 0.5s ease 7s forwards; }
+@keyframes hud-fade { to { opacity: 0; max-block-size: 0; margin-block-start: -0.35rem; display: none; } }
 .hud-pips { display: flex; flex-wrap: wrap; gap: 3px; }
 .hud-pips i { inline-size: 9px; block-size: 9px; background: var(--ink); }
 .hud-pips i.is-empty { background: transparent; box-shadow: inset 0 0 0 1px var(--ink); }

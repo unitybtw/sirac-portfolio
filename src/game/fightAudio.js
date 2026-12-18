@@ -392,6 +392,29 @@ export function scheduleSound(ctx, dest, bank, curve, name, opts = {}, at = ctx.
       break;
     }
 
+    case 'crossbow': {
+      // a taut string let go: a twang and a short dry thump
+      fmOsc(ctx, out, 'triangle', 196 * j, 140, 3.1, 260, t, 0.22, 0.3, 0.002);
+      noiseBurst(ctx, out, bank.white, t, 0.05, 0.3, 'bandpass', 1900 * j, 900, 1.4, 0.001, nOff);
+      osc(ctx, out, 'sine', 120, 60, t, 0.08, 0.26, 0.002);
+      break;
+    }
+
+    case 'flame': {
+      // a soft roar of burning gas
+      noiseBurst(ctx, out, bank.pink, t, 0.16, 0.24, 'lowpass', 900 * j, 520, 0.7, 0.02, nOff);
+      noiseBurst(ctx, out, bank.white, t, 0.1, 0.07, 'bandpass', 2600, 1800, 0.8, 0.02, nOff);
+      break;
+    }
+
+    case 'grenadeLaunch': {
+      // the hollow "thoonk" of a launcher tube
+      osc(ctx, out, 'sine', 210 * j, 70, t, 0.16, 0.5, 0.002);
+      noiseBurst(ctx, out, bank.pink, t, 0.09, 0.3, 'lowpass', 1400, 400, 0.9, 0.001, nOff);
+      osc(ctx, out, 'triangle', 640, 420, t + 0.12, 0.05, 0.1, 0.003);
+      break;
+    }
+
     case 'rpg': {
       osc(ctx, out, 'triangle', 145 * j, 62, t, 0.2, 0.38, 0.005);
       noiseBurst(ctx, out, bank.pink, t, 0.44, 0.46, 'bandpass', 520, 2100, 1.2, 0.03, nOff);
@@ -659,6 +682,7 @@ export function scheduleSound(ctx, dest, bank, curve, name, opts = {}, at = ctx.
 // Minimum spacing per sound name so rapid overlaps never turn muddy
 const COOLDOWNS = {
   ak: 45,
+  flame: 95,
   uzi: 38,
   tesla: 75,
   hitKnight: 40,

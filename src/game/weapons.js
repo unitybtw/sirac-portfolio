@@ -145,9 +145,63 @@ const DISC = [
   '.....#####................................',
 ];
 
+// Minigun: six spinning barrels, a belt box under the grip ('m')
+const MINIGUN = [
+  '.....#######....................................',
+  '...##############################################',
+  '..###############++++++++++++++++++++++++++++++#.',
+  '.###++++#########################################',
+  '.###++++#########++++++++++++++++++++++++++++++#.',
+  '..###############################################',
+  '...####...#####.................................',
+  '..........##.##mmmmmmm..........................',
+  '.........##..##mmmmmmm..........................',
+  '........##.....mmmmmmm..........................',
+  '...............mmmmmmm..........................',
+];
+
+// Crossbow: a stock, a rail with the bolt on it ('m'), bow limbs at the front
+const CROSSBOW = [
+  '................................####....',
+  '..............................##..#.....',
+  '.............................#....#.....',
+  '####........................#.....#.....',
+  '##++##########################mmmmmmmmm#',
+  '##++###########################.....#...',
+  '####.....##.##..............#.....#.....',
+  '........##..##...............#....#.....',
+  '.......##.....................##..#.....',
+  '................................####....',
+];
+
+// Flamethrower: a long nozzle over a fuel tank ('m'), pilot flame at the tip
+const FLAMER = [
+  '.............................................#.',
+  '...#######################################..###',
+  '..#########################################.#.#',
+  '.##++++####################################.###',
+  '..#######################################...#.',
+  '......##.##.####mmmmmmmmmmmmmmmmmmm...........',
+  '.....##..##.....mmmmmmmmmmmmmmmmmmm...........',
+  '....##..........mmmmmmmmmmmmmmmmmmm...........',
+  '..................#...............#...........',
+];
+
+// Grenade launcher: a stubby barrel over a revolving drum ('m')
+const LAUNCHER = [
+  '........#################################',
+  '..#######################################',
+  '.##++++###############++++++++++++++++###',
+  '..#######################################',
+  '.......####..#mmmmmmmmmmm#..............',
+  '......##.##..#mmmmmmmmmmm#..............',
+  '.....##......#mmmmmmmmmmm#..............',
+  '....##........###########...............',
+];
+
 const art = (rows) => ({ cells: build([[rows, 0, 0]]), size: [Math.max(...rows.map((r) => r.length)), rows.length] });
 
-// kind: auto | semi | pellets | blade | pierce | rocket | blackhole | railgun | tesla | disc
+// kind: auto | semi | pellets | blade | pierce | rocket | blackhole | railgun | tesla | disc | bolt | flame | grenade
 export const WEAPONS = [
   {
     id: 'ak', key: '1', kind: 'auto', cells: RIFLE, size: RIFLE_SIZE, pivot: RIFLE_PIVOT, muzzle: RIFLE_MUZZLE, port: RIFLE_PORT,
@@ -214,6 +268,30 @@ export const WEAPONS = [
     mag: 6, reload: 1400, rate: 360, dmg: 6, bounceBonus: 4, maxBounces: 4, bloom: [0, 0, 0], kick: 1.2,
     name: { tr: 'Kuantum disk', en: 'Quantum disc' },
     note: { tr: 'Duvarlardan ve satırlardan seker; her sekmede hasarı artar, kalkanın arkasına geçer.', en: 'Ricochets off walls and lines; gains damage every bounce and slices behind his shield.' },
+  },
+  {
+    id: 'minigun', key: 'z', kind: 'auto', ...art(MINIGUN), pivot: [11, 7], muzzle: [48, 3], port: [14, 6],
+    mag: 120, reload: 2600, rate: 62, spinUp: 1100, slowRate: 180, heavy: 0.6, dmg: 1, head: 2, bloom: [0.025, 0.002, 0.075], kick: 0.8,
+    name: { tr: 'Minigun', en: 'Minigun' },
+    note: { tr: '120 mermi. Basılı tuttukça namlular hızlanır; ateş ederken yavaş yürürsün.', en: '120 rounds. The barrels spin faster the longer you hold; you walk slowly while firing.' },
+  },
+  {
+    id: 'crossbow', key: 'x', kind: 'bolt', ...art(CROSSBOW), pivot: [10, 6], muzzle: [39, 4],
+    mag: 1, reload: 750, rate: 300, dmg: 9, head: 16, speed: 1500, bloom: [0, 0, 0], kick: 1.3,
+    name: { tr: 'Arbalet', en: 'Crossbow' },
+    note: { tr: 'Sessiz ve ağır bir ok. Düşerek uçar, sayfaya saplanır, kafaya isabet ederse yere çivi gibi çakar.', en: 'A quiet, heavy bolt. It drops as it flies, sticks in the page, and a head shot pins him.' },
+  },
+  {
+    id: 'flamer', key: 'c', kind: 'flame', ...art(FLAMER), pivot: [10, 6], muzzle: [46, 2],
+    mag: 90, reload: 1900, rate: 40, dmg: 0.6, burn: 1600, range: 250, bloom: [0, 0, 0], kick: 0.2,
+    name: { tr: 'Alev makinesi', en: 'Flamethrower' },
+    note: { tr: 'Kısa menzil. Alev kalkanın etrafından dolanır ve şövalyeyi bir süre yakmaya devam eder.', en: 'Short range. Flames wrap around his shield and keep him burning for a while.' },
+  },
+  {
+    id: 'launcher', key: 'v', kind: 'grenade', ...art(LAUNCHER), pivot: [10, 5], muzzle: [41, 1],
+    mag: 4, reload: 2200, rate: 520, dmg: 12, radius: 85, fuse: 1100, speed: 820, bloom: [0, 0, 0], kick: 1.8,
+    name: { tr: 'Bombaatar', en: 'Grenade launcher' },
+    note: { tr: 'Kavisli atış. Bombalar satırlardan seker; şövalyeye değince ya da süresi dolunca patlar.', en: 'Lobbed shots. Grenades bounce off the lines and burst on the knight or when the fuse runs out.' },
   },
 ];
 
