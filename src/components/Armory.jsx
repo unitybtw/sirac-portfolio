@@ -1,26 +1,46 @@
 import { useEffect, useRef, useState } from 'react';
 import { WEAPONS, WEAPON } from '../game/weapons';
-import { KNIGHT_MAX, PHASE_AT, PLAYER_MAX, controls, fight, forgetKnight, selectWeapon, startFight, stopFight, useFight } from '../game/fightStore';
+import { KNIGHT_MAX, PHASE_AT, PLAYER_MAX, MOBILE_FIGHT_QUERY, controls, fight, forgetKnight, isFightDisabledOnDevice, selectWeapon, startFight, stopFight, useFight } from '../game/fightStore';
 import { MAX_LEVEL, levelOf } from '../game/knightMemory';
 import { repairSite } from '../game/damage';
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// what the knight learned from earlier fights, in one sentence
+function useMobileDevice() {
+  const [mobile, setMobile] = useState(isFightDisabledOnDevice);
+  useEffect(() => {
+    const mq = window.matchMedia(MOBILE_FIGHT_QUERY);
+    const sync = () => {
+      setMobile(mq.matches);
+      if (mq.matches && fight.get().phase !== 'idle') stopFight();
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  return mobile;
+}
+
+// what the knight learned from earlier fights (or mid-fight), in one sentence
 function lessonText(lesson, tr) {
   const gun = WEAPON[lesson]?.name[tr ? 'tr' : 'en'];
   switch (lesson) {
-    case 'first': return tr ? 'İlk karşılaşma. Şövalye nasıl dövüştüğünü izliyor.' : 'First meeting. The knight is watching how you fight.';
-    case 'jumps': return tr ? 'Çok zıplıyorsun; yukarı kesmeyi öğrendi.' : 'You jump a lot; he learned to cut upward.';
-    case 'range': return tr ? 'Uzaktan dövüşüyorsun; hançer fırlatıyor.' : 'You keep your distance; he throws daggers.';
+    case 'first': return tr ? 'Seni anlık analiz ediyor — birkaç saniye içinde alışkanlıklarına uyum sağlayacak.' : 'Analyzing you live — he adapts to your habits within seconds.';
+    case 'jumps': return tr ? 'Havada çok kalıyorsun; yükselen kesme ve meteor dalışıyla seni avlıyor.' : 'You live in the air; he hunts you with rising cuts and meteor dives.';
+    case 'range': return tr ? 'Uzaktan savaşıyorsun; gölge ışınlanması ve hançer yağmuruyla mesafeyi kapatıyor.' : 'You fight at range; he closes gaps with shadow-blinks and dagger fans.';
     case 'ak':
     case 'uzi':
-    case 'deagle': return tr ? `${gun} ateşine karşı kalkanını erken kaldırıp üstüne atılıyor.` : `Against your ${gun} he raises his shield early and charges.`;
-    case 'shotgun': return tr ? 'Pompalından uzak durup hançer fırlatıyor.' : 'He keeps away from your shotgun and throws daggers.';
-    case 'sniper': return tr ? 'Lazerini görünce yuvarlanıp kaçıyor.' : 'He rolls away when your laser finds him.';
-    case 'rpg': return tr ? 'Roketlerinden yuvarlanarak kaçıyor.' : 'He rolls clear of your rockets.';
-    case 'parry': return tr ? 'Savuşturmalarına karşı çalım atıyor.' : 'He feints against your parries.';
-    default: return tr ? 'Seni hatırlıyor; daha hızlı karar veriyor, nereye gideceğini kestiriyor.' : 'He remembers you: he decides faster and reads where you are going.';
+    case 'deagle': return tr ? `${gun} ateşini çözdü — yansıtma kalkanıyla mermilerini sana geri gönderiyor.` : `Solved your ${gun} — raising a deflect stance to bounce bolts back at you.`;
+    case 'shotgun': return tr ? 'Pompalından uzaklaşıp delici mızrak hamlesi ve hançerle karşılık veriyor.' : 'Keeps out of shotgun reach and counters with piercing lances and daggers.';
+    case 'sniper': return tr ? 'Lazerini okudu — atış anında arkana gölge ışınlanması atıyor.' : 'Reads your laser — shadow-blinking behind you the moment you line up.';
+    case 'rpg': return tr ? 'Roketlerini yuvarlanarak atlatıp arkana ışınlanıyor.' : 'Rolls clear of your rockets and blinks behind you.';
+    case 'blackhole': return tr ? 'Kara delik çekimini çözdü — girdap açılır açılmaz arkana ışınlanıp kaçıyor.' : 'Solved your black hole — shadow-blinking clear the instant a vortex opens.';
+    case 'railgun': return tr ? 'Raylı tüfek şarjını izliyor — ışın çıkmadan hemen önce yuvarlanıyor.' : 'Watches your railgun charge — rolling or blinking right before release.';
+    case 'tesla': return tr ? 'Yıldırım menzilini ezberledi — çapraz enerji dalgalarıyla seni uzakta tutuyor.' : 'Learned your lightning range — zoning you with diagonal X-waves.';
+    case 'disc': return tr ? 'Seken diskleri fark etti — üzerinden atlayıp delici hamleyle bastırıyor.' : 'Tracks ricochet discs — leaping over bounces and pressuring with lances.';
+    case 'reload': return tr ? 'Şarjör değiştirmeni yakalıyor — boş anında üstüne ışınlanıyor.' : 'Reads your reloads — punishing every empty magazine with a blink-slash.';
+    case 'parry': return tr ? 'Savuşturmalarına karşı çift çalım ve kalkan darbesi kullanıyor.' : 'Feints against your parries and mixes in unparryable shield bashes.';
+    default: return tr ? 'Seni hızla çözüyor; nereye gideceğini öngörüp farklı saldırıları zincirliyor.' : 'Reading you fast; predicting your movement and chaining mixed attacks.';
   }
 }
 
@@ -52,9 +72,10 @@ function WeaponArt({ weapon }) {
 
 // The end of the page: a weapon rack on the last line. Taking one starts the fight.
 export function Armory({ tr }) {
-  const [hidden] = useState(reducedMotion);
+  const [noMotion] = useState(reducedMotion);
+  const mobile = useMobileDevice();
   const { phase, weapon, memory } = useFight();
-  if (hidden) return null;
+  if (noMotion || mobile) return null;
   const met = memory?.fights || 0;
   const busy = phase === 'intro' || phase === 'fighting';
   const lang = tr ? 'tr' : 'en';
@@ -69,12 +90,12 @@ export function Armory({ tr }) {
         </p>
         <p className="armory-text">
           {tr
-            ? 'Raftan bir silah seç ve sayfanın çizgilerinde koşan bir askere dönüş. A ve D ile yürü, W ya da boşlukla zıpla (havada bir kez daha), S ile aşağı in, Shift ile atıl. Fareyle nişan al, basılı tutarak saldır, R ile şarjör değiştir. Dövüşte 1–7 tuşları, Q ve E ya da fare tekerleği silah değiştirir. Iskalanan her atış sayfayı deler; dövüşten sonra siteyi onarabilirsin.'
-            : 'Pick a weapon from the rack and become a soldier running on the page’s lines. Move with A and D, jump with W or Space (once more in the air), drop down with S, dash with Shift. Aim with the mouse, hold to attack, press R to reload. In the fight, keys 1–7, Q and E or the mouse wheel switch weapons. Every missed shot holes the page; you can repair the site afterwards.'}
+            ? 'Raftan bir silah seç — klasiklerden kara delik topuna, raylı tüfekten Tesla bobinine kadar — ve sayfanın çizgilerinde tüm site boyunca savaş. A ve D ile yürü, W ya da boşlukla zıpla (havada bir kez daha), S ile aşağı in, Shift ile atıl. Fareyle nişan al, basılı tutarak ateş/şarj et, R ile şarjör değiştir. 1–9, 0, - tuşları, Q/E ya da fare tekerleği silah değiştirir. Şövalye savaş sırasında bile seni hızla öğrenir.'
+            : 'Pick a weapon from the rack — from classics to a Black Hole Gun, Railgun, Tesla Coil and Quantum Disc — and fight across the whole page. Move with A/D, jump with W or Space (plus an air jump), drop with S, dash with Shift. Aim with the mouse, hold to fire or charge, press R to reload. Keys 1–9, 0, -, Q/E or the mouse wheel switch weapons. The knight adapts to you rapidly even mid-fight.'}
         </p>
       </div>
       <ul className="rack" aria-label={tr ? 'Silah rafı' : 'Weapon rack'}>
-        {WEAPONS.map((w, i) => (
+        {WEAPONS.map((w) => (
           <li key={w.id}>
             <button
               type="button"
@@ -83,7 +104,7 @@ export function Armory({ tr }) {
               onClick={() => (busy ? null : selectWeapon(w.id))}
             >
               <WeaponArt weapon={w} />
-              <span className="rack-name"><span className="rack-key">{i + 1}</span>{w.name[lang]}</span>
+              <span className="rack-name"><span className="rack-key">{w.key}</span>{w.name[lang]}</span>
             </button>
           </li>
         ))}
@@ -130,42 +151,13 @@ function Meter({ value, max, label }) {
   );
 }
 
-// Held buttons for touch screens; the fire button aims at the knight by itself.
-function Pad({ tr }) {
-  const hold = (key) => ({
-    onPointerDown: (e) => { e.preventDefault(); controls[key] = true; },
-    onPointerUp: () => { controls[key] = false; },
-    onPointerLeave: () => { controls[key] = false; },
-    onPointerCancel: () => { controls[key] = false; },
-  });
-  const tap = (key) => ({ onPointerDown: (e) => { e.preventDefault(); controls[key] = true; } });
-  useEffect(() => () => {
-    controls.left = false;
-    controls.right = false;
-    controls.fire = false;
-  }, []);
-  return (
-    <div className="fight-pad" aria-hidden="true">
-      <div className="pad-move">
-        <button type="button" {...hold('left')}>◀</button>
-        <button type="button" {...hold('right')}>▶</button>
-      </div>
-      <div className="pad-act">
-        <button type="button" {...tap('dash')}>{tr ? 'Atıl' : 'Dash'}</button>
-        <button type="button" {...tap('swap')}>{tr ? 'Silah' : 'Weapon'}</button>
-        <button type="button" {...tap('jump')}>{tr ? 'Zıpla' : 'Jump'}</button>
-        <button type="button" className="is-fire" {...hold('fire')}>{tr ? 'Ateş' : 'Fire'}</button>
-      </div>
-    </div>
-  );
-}
-
 // Fixed panel while fighting, and afterwards until the page is repaired.
 export function FightHud({ tr }) {
+  const mobile = useMobileDevice();
   const { phase, knightHp, knightPhase, playerHp, shots, hits, ammo, reloading, damaged, weapon, knightLevel, lesson } = useFight();
   const lang = tr ? 'tr' : 'en';
   const held = WEAPON[weapon];
-  if (phase === 'idle' && !damaged) return null;
+  if (mobile || (phase === 'idle' && !damaged)) return null;
 
   const repairBtn = (
     <button type="button" className="link" onClick={repairSite}>{tr ? 'Siteyi onar' : 'Repair the site'}</button>
@@ -182,7 +174,7 @@ export function FightHud({ tr }) {
   if (live) {
     message = phase === 'intro'
       ? (tr ? 'Şövalye geliyor.' : 'The knight is coming.')
-      : (tr ? 'A/D yürü, W zıpla, Shift atıl, tıkla saldır, 1–7 silah, R şarjör, Esc bırak.' : 'A/D move, W jump, Shift dash, click to attack, 1–7 weapons, R reload, Esc to stop.');
+      : (tr ? 'A/D yürü, W zıpla, Shift atıl, tıkla/basılı tut saldır, 1–9/0/- silah, R şarjör, Esc bırak.' : 'A/D move, W jump, Shift dash, hold to fire/charge, 1–9/0/- weapons, R reload, Esc to stop.');
     actions = <button type="button" className="link" onClick={stopFight}>{tr ? 'Bırak' : 'Stop'}</button>;
   } else if (phase === 'won') {
     message = tr
@@ -224,7 +216,7 @@ export function FightHud({ tr }) {
               </span>
             </div>
             <div className="hud-slots" role="group" aria-label={tr ? 'Silah değiştir' : 'Switch weapon'}>
-              {WEAPONS.map((w, i) => (
+              {WEAPONS.map((w) => (
                 <button
                   key={w.id}
                   type="button"
@@ -233,7 +225,7 @@ export function FightHud({ tr }) {
                   title={w.name[lang]}
                   onClick={() => { if (fight.get().phase === 'fighting' || fight.get().phase === 'intro') controls.pick = w.id; else selectWeapon(w.id); }}
                 >
-                  {i + 1}
+                  {w.key}
                 </button>
               ))}
             </div>
@@ -242,7 +234,6 @@ export function FightHud({ tr }) {
         <p className="hud-msg" aria-live="polite">{message}</p>
         <div className="hud-actions">{actions}</div>
       </div>
-      {live && <Pad tr={tr} />}
     </>
   );
 }

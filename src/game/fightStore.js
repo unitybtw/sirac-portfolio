@@ -5,11 +5,11 @@ import { loadMemory, forgetMemory as wipe } from './knightMemory';
 // Shared state for the knight fight: the game loop writes it,
 // the footer armory and the HUD read it.
 
-export const KNIGHT_MAX = 150;
-export const PLAYER_MAX = 6;
+export const KNIGHT_MAX = 240;
+export const PLAYER_MAX = 7;
 
 // The knight fights in three phases, entered at these health values.
-export const PHASE_AT = [KNIGHT_MAX, 100, 50];
+export const PHASE_AT = [KNIGHT_MAX, 160, 80];
 export const phaseFor = (hp) => (hp > PHASE_AT[1] ? 1 : hp > PHASE_AT[2] ? 2 : 3);
 
 let state = {
@@ -46,7 +46,14 @@ export const fight = {
 // alongside the keyboard. Not React state: it changes every frame.
 export const controls = { left: false, right: false, fire: false, jump: false, dash: false, swap: false, pick: null };
 
+// Fight mode is desktop-only (mouse + keyboard); mobile keeps the calm roaming knight.
+export const MOBILE_FIGHT_QUERY = '(max-width: 768px), (pointer: coarse)';
+export const isFightDisabledOnDevice = () => (
+  typeof window !== 'undefined' && window.matchMedia(MOBILE_FIGHT_QUERY).matches
+);
+
 export function startFight() {
+  if (isFightDisabledOnDevice()) return;
   fight.set({
     phase: 'intro',
     knightHp: KNIGHT_MAX,

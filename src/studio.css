@@ -726,8 +726,8 @@ html[data-theme='dark'] .theme-swatch { transform: rotate(180deg); }
   position: fixed;
   inset: 0;
   z-index: 45; /* under the header */
-  inline-size: 100vw;
-  block-size: 100vh;
+  inline-size: 100%;
+  block-size: 100%;
   pointer-events: none;
   mix-blend-mode: difference;
 }
@@ -759,7 +759,7 @@ html[data-theme='dark'] .theme-swatch { transform: rotate(180deg); }
 .rack {
   grid-column: 4 / -1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
   margin-top: 2rem;
   border-top: 1px solid var(--line);
   border-left: 1px solid var(--line);
@@ -829,39 +829,14 @@ html.is-fighting .fight-hud,
 html.is-fighting .fight-hud *,
 html.is-fighting .fight-pad * { cursor: pointer !important; }
 
-/* touch controls, only where there is no mouse */
+/* Fight mode is desktop-only: hide armory and HUD on mobile / touch devices */
 .fight-pad { display: none; }
-@media (pointer: coarse) {
+@media (max-width: 768px), (pointer: coarse) {
+  .armory,
+  .fight-hud,
   .fight-pad {
-    position: fixed;
-    inset-inline: var(--margin);
-    bottom: 1rem;
-    z-index: 56;
-    display: flex;
-    justify-content: space-between;
-    align-items: end;
-    pointer-events: none;
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
+    display: none !important;
   }
-  .fight-pad > div { display: flex; gap: 0.5rem; pointer-events: auto; }
-  .fight-pad button {
-    min-inline-size: 3.25rem;
-    min-block-size: 3.25rem;
-    padding: 0 0.75rem;
-    border: 1px solid var(--ink);
-    background: var(--bg);
-    color: var(--ink);
-    font: inherit;
-    font-size: 0.875rem;
-    font-weight: 600;
-  }
-  .fight-pad button:active,
-  .fight-pad .is-fire { background: var(--ink); color: var(--bg); }
-  .fight-pad .is-fire:active { opacity: 0.7; }
-  /* the HUD moves up out of the thumbs' way */
-  html.is-fighting .fight-hud { bottom: auto; top: calc(var(--header-h, 56px) + 0.75rem); }
 }
 
 .fight-hud {
@@ -871,7 +846,7 @@ html.is-fighting .fight-pad * { cursor: pointer !important; }
   z-index: 55;
   display: grid;
   gap: 0.45rem;
-  min-inline-size: 15rem;
+  min-inline-size: 17.5rem;
   padding: 0.8rem 0.9rem 0.6rem;
   background: var(--bg);
   color: var(--ink);
