@@ -434,12 +434,14 @@ export function scheduleSound(ctx, dest, bank, curve, name, opts = {}, at = ctx.
 
     case 'blackholeOpen': {
       // Event horizon ignition: pulsing dark chord + sweeping inward air
-      const dur = Math.min(2.4, opts.duration || 2.2);
+      const dur = Math.min(5.8, opts.duration || 2.2);
       osc(ctx, out, 'sine', 82.41, 55.0, t, 0.55, 0.36, 0.03);
       osc(ctx, out, 'triangle', 110.0, 73.42, t, 0.55, 0.18, 0.04);
-      noiseBurst(ctx, out, bank.pink, t, dur * 0.75, 0.28, 'bandpass', 1400, 320, 2.2, 0.12, nOff);
-      noiseBurst(ctx, out, bank.white, t, dur * 0.5, 0.1, 'bandpass', 3600, 900, 3.0, 0.1, nOff);
-      for (let i = 0; i < 4; i++) {
+      // the long inward rush of a whole page going in, falling away underneath
+      noiseBurst(ctx, out, bank.pink, t, dur * 0.85, 0.3, 'bandpass', 1400, 220, 2.2, 0.4, nOff);
+      noiseBurst(ctx, out, bank.white, t, dur * 0.6, 0.1, 'bandpass', 3600, 700, 3.0, 0.3, nOff);
+      osc(ctx, out, 'sine', 46, 31, t + 0.4, dur - 0.6, 0.3, 0.8);
+      for (let i = 0; i < Math.floor(dur / 0.48); i++) {
         const pt = t + 0.32 + i * 0.48;
         if (pt < t + dur - 0.22) {
           osc(ctx, out, 'triangle', 73.42 + i * 11, 48, pt, 0.28, 0.16, 0.03);

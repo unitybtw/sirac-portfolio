@@ -900,6 +900,48 @@ html.is-fighting .fight-pad * { cursor: pointer !important; }
 }
 @keyframes fight-flash { to { box-shadow: inset 0 0 0 0 var(--ink); } }
 
+/* The black hole eats the page: deep space behind it, stand-ins for what
+   containers draw themselves, and letterbox bars while it feeds. */
+.bh-space {
+  position: fixed;
+  inset: 0;
+  inline-size: 100vw;
+  block-size: 100vh;
+  z-index: -1;
+  display: none;
+  pointer-events: none;
+}
+.bh-ghosts { position: absolute; inset: 0 auto auto 0; inline-size: 0; block-size: 0; pointer-events: none; }
+.bh-ghost { position: absolute; box-sizing: border-box; pointer-events: none; }
+[data-bh-hollow~='box'] { background-color: transparent !important; background-image: none !important; box-shadow: none !important; }
+[data-bh-hollow~='box'],
+[data-bh-hollow~='edge'] { border-color: transparent !important; }
+[data-bh-hollow~='before']::before { visibility: hidden !important; }
+html.bh-space-on [data-bh-hollow~='fill'] { background-color: transparent !important; background-image: none !important; box-shadow: none !important; }
+html.bh-space-on,
+html.bh-space-on body { background: transparent !important; }
+html.bh-space-on .header { background: transparent !important; border-color: transparent !important; z-index: 1; }
+/* on the light page, ink torn off into space turns pale so it can still be seen */
+html.bh-space-on:not([data-theme='dark']) [data-bh],
+html.bh-space-on:not([data-theme='dark']) [data-bh] * { color: #ece6dc !important; }
+html.bh-space-on:not([data-theme='dark']) .bh-line[data-bh] { background-color: #ece6dc !important; }
+html.bh-space-on:not([data-theme='dark']) .bh-ghost[data-bh] { border-color: #ece6dc !important; }
+html::before,
+html::after {
+  content: '';
+  position: fixed;
+  inset-inline: 0;
+  z-index: 43;
+  block-size: 8vh;
+  background: #000;
+  pointer-events: none;
+  transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1);
+}
+html::before { top: 0; transform: translateY(-101%); }
+html::after { bottom: 0; transform: translateY(101%); }
+html.bh-cinema::before,
+html.bh-cinema::after { transform: none; }
+
 .bh-fx {
   position: fixed;
   inset: 0;
