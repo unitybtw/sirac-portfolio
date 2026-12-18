@@ -319,7 +319,7 @@ export default function Knight() {
     };
 
     const walk = (want, speed, dt) => {
-      if (Math.abs(want - me.x) <= 3) return false;
+      if (!Number.isFinite(want) || !Number.isFinite(speed) || Math.abs(want - me.x) <= 3) return false;
       me.dir = want > me.x ? 1 : -1;
       me.x += me.dir * Math.min(speed * dt, Math.abs(want - me.x));
       me.state = 'run';
@@ -1123,6 +1123,8 @@ export default function Knight() {
 
     // quiet: damage over time (burning) that is not a hit of its own
     const hurtKnight = (dmg, x, y, dir, now, quiet = false) => {
+      if (!Number.isFinite(dmg) || dmg <= 0) return;
+      if (!Number.isFinite(dir) || !dir) dir = 1;
       const st = fight.get();
       // a young knight's armour is thinner: your hits count 40% more at level 0, as listed at level 10
       const hp = Math.max(0, st.knightHp - dmg * (1.4 - 0.04 * brain.level));
@@ -2473,6 +2475,19 @@ export default function Knight() {
       frameCount++;
       if (frameCount % (fightingNow() ? 4 : 30) === 0) platforms = readPlatforms();
       hudDodge(now);
+      // a safety net: a knight with a broken position or health is put right, never left invisible
+      if (fightingNow()) {
+        const hp = fight.get().knightHp;
+        if (!Number.isFinite(hp)) fight.set({ knightHp: Number.isFinite(me.safeHp) ? me.safeHp : KNIGHT_MAX });
+        else me.safeHp = hp;
+        if (!me.dead && (![me.x, me.y, me.vx, me.vy].every(Number.isFinite))) {
+          me.vx = 0;
+          me.vy = 0;
+          if (!Number.isFinite(me.x)) me.x = pl.x;
+          if (!Number.isFinite(me.y)) me.y = pl.y;
+          dropIn(now);
+        }
+      }
 
       // Smoothed signed scroll velocity: clamp single-frame anchor jumps so `still` recovers promptly.
       const y = window.scrollY;

@@ -253,7 +253,7 @@ export const WEAPONS = [
   },
   {
     id: 'railgun', key: '9', kind: 'railgun', ...art(RAILGUN), pivot: [12, 8], muzzle: [59, 4],
-    mag: 4, reload: 2200, rate: 850, dmg: 10, chargedDmg: 28, chargedHead: 40, chargeMs: 520, bloom: [0, 0, 0], kick: 3.1, breaks: true,
+    mag: 4, reload: 2200, rate: 850, dmg: 10, head: 15, chargedDmg: 28, chargedHead: 40, chargeMs: 520, bloom: [0, 0, 0], kick: 3.1, breaks: true,
     name: { tr: 'Raylı tüfek', en: 'Railgun' },
     note: { tr: 'Basılı tut, şarj et ve bırak: ekranı yaran elektromanyetik hiper-ışın.', en: 'Hold to charge and release: a screen-splitting hyper-velocity rail beam.' },
   },
@@ -283,7 +283,7 @@ export const WEAPONS = [
   },
   {
     id: 'flamer', key: 'c', kind: 'flame', ...art(FLAMER), pivot: [10, 6], muzzle: [46, 2],
-    mag: 90, reload: 1900, rate: 40, dmg: 0.6, burn: 1600, range: 250, bloom: [0, 0, 0], kick: 0.2,
+    mag: 90, reload: 1900, rate: 40, dmg: 0.6, head: 0.6, burn: 1600, range: 250, bloom: [0, 0, 0], kick: 0.2,
     name: { tr: 'Alev makinesi', en: 'Flamethrower' },
     note: { tr: 'Kısa menzil. Alev kalkanın etrafından dolanır ve şövalyeyi bir süre yakmaya devam eder.', en: 'Short range. Flames wrap around his shield and keep him burning for a while.' },
   },
@@ -294,6 +294,9 @@ export const WEAPONS = [
     note: { tr: 'Kavisli atış. Bombalar satırlardan seker; şövalyeye değince ya da süresi dolunca patlar.', en: 'Lobbed shots. Grenades bounce off the lines and burst on the knight or when the fuse runs out.' },
   },
 ];
+
+// every weapon needs a head-shot value: a missing one turned the knight's health into NaN
+for (const w of WEAPONS) w.head ??= w.dmg;
 
 export const WEAPON = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 export const fullMags = () => Object.fromEntries(WEAPONS.map((w) => [w.id, w.mag]));
