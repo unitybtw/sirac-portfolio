@@ -1,0 +1,315 @@
+/* GitHub activity heatmap: extracted from editorial.css for the studio layout */
+.activity-band-wrap {
+  margin-top: clamp(3.5rem, 6vw, 5.5rem);
+  padding-top: 2rem;
+  border-top: 1px solid var(--rule-dark-strong);
+}
+
+.activity-band-wrap .portfolio-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.activity-band-wrap .portfolio-index {
+  display: none;
+}
+
+.activity-band-wrap .gh-section-header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.activity-band-wrap .section-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.15rem);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  color: var(--ink-ivory);
+}
+
+.activity-band-wrap .section-subtitle {
+  font-size: 0.9375rem;
+  color: var(--ink-muted);
+  margin-top: 0.25rem;
+}
+
+.activity-band-wrap .gh-profile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 44px;
+  font-size: 0.875rem;
+  color: var(--ink-ivory);
+}
+
+.activity-band-wrap .gh-heatmap-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.activity-band-wrap .gh-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.activity-band-wrap .gh-total-count {
+  font-size: 1rem;
+  color: var(--ink-ivory);
+}
+
+.activity-band-wrap .gh-total-count span {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+
+.activity-band-wrap .gh-year-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.activity-band-wrap .gh-year-btn {
+  padding: 6px 13px;
+  min-block-size: 36px;
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.activity-band-wrap .gh-year-btn.is-selected {
+  background: var(--ink-ivory);
+  color: var(--bg-dark);
+}
+
+.activity-band-wrap .gh-mobile-stats {
+  display: none;
+}
+
+.activity-band-wrap .gh-heatmap-scroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1rem;
+  position: relative;
+  -webkit-overflow-scrolling: touch;
+}
+
+.activity-band-wrap .gh-grid-placeholder {
+  height: 112px;
+}
+
+.activity-band-wrap .gh-grid-inner {
+  position: relative;
+}
+
+.activity-band-wrap .gh-grid-with-crew {
+  padding-bottom: 68px;
+}
+
+.activity-band-wrap .gh-crew-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.activity-band-wrap .gh-day {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  display: block;
+  transition: opacity 0.25s ease, transform 0.25s var(--ease-out);
+}
+
+.activity-band-wrap .gh-day-pending {
+  opacity: 0.14;
+  transform: scale(0.75);
+}
+
+@keyframes ghDayPop {
+  0% { transform: scale(0.6); filter: brightness(1.65); }
+  55% { transform: scale(1.3); filter: brightness(1.35); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .activity-band-wrap .gh-day-delivered {
+    animation: ghDayPop 0.42s var(--ease-out) both;
+  }
+}
+
+.activity-band-wrap .gh-footer-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.activity-band-wrap .gh-crew-control-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(248, 245, 238, 0.04);
+  color: var(--ink-ivory);
+  font-size: 0.6875rem;
+  letter-spacing: 0.03em;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.activity-band-wrap .gh-crew-control-btn:hover {
+  border-color: var(--accent-green);
+  background: rgba(91, 191, 106, 0.12);
+}
+
+.activity-band-wrap .gh-months-row {
+  position: relative;
+  height: 18px;
+  margin-left: 30px;
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+
+.activity-band-wrap .gh-months-row span {
+  position: absolute;
+  top: 0;
+}
+
+.activity-band-wrap .gh-matrix-wrap {
+  display: flex;
+  gap: 6px;
+}
+
+.activity-band-wrap .gh-days-labels {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 0 6px;
+  width: 24px;
+  font-size: 9px;
+  color: var(--ink-muted);
+}
+
+.activity-band-wrap .gh-weeks-row {
+  display: flex;
+  gap: 3px;
+}
+
+.activity-band-wrap .gh-week-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.activity-band-wrap .gh-day {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  display: block;
+}
+
+.activity-band-wrap .gh-day-empty {
+  background: transparent;
+}
+
+.activity-band-wrap .gh-tooltip {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: var(--ink-ivory);
+  color: var(--bg-dark);
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.activity-band-wrap .gh-map-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.activity-band-wrap .gh-legend-mobile {
+  display: none;
+}
+
+.activity-band-wrap .gh-legend-scale {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.activity-band-wrap .gh-legend-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+@media (max-width: 768px) {
+  .activity-band-wrap .gh-mobile-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .activity-band-wrap .gh-mobile-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0.65rem;
+    border-radius: 6px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+  }
+
+  .activity-band-wrap .gh-mobile-stat strong {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    color: var(--ink-ivory);
+  }
+
+  .activity-band-wrap .gh-mobile-stat span {
+    font-size: 0.6875rem;
+    color: var(--ink-muted);
+  }
+
+  .activity-band-wrap .gh-legend-desktop {
+    display: none;
+  }
+
+  .activity-band-wrap .gh-legend-mobile {
+    display: inline;
+  }
+}

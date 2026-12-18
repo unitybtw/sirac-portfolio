@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink, Github } from 'lucide-react';
+import { ExternalLink, Github, Pause, Play, RotateCcw } from 'lucide-react';
+import GitHubCommitCrew from './components/GitHubCommitCrew';
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -18,8 +19,35 @@ export default function GitHubCommitHistory() {
   const [allData, setAllData] = useState(null);
   const [hoveredDay, setHoveredDay] = useState(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
+  const [crewInView, setCrewInView] = useState(false);
+  const [crewRunId, setCrewRunId] = useState(0);
+  const [crewPaused, setCrewPaused] = useState(false);
+  const [crewDone, setCrewDone] = useState(false);
+  const [deliveredDates, setDeliveredDates] = useState(() => new Set());
   const containerRef = useRef(null);
   const sectionRef = useRef(null);
+
+  const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Trigger Mini Sıraç commit delivery when section enters viewport
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || reducedMotion || !('IntersectionObserver' in window)) {
+      setCrewInView(true);
+      return undefined;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setCrewInView(true);
+          obs.disconnect();
+        }
+      },
+      { threshold: 0.15 }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [reducedMotion]);
 
   // Detect theme from html element
   const [isDark, setIsDark] = useState(() =>
@@ -129,6 +157,76 @@ export default function GitHubCommitHistory() {
     });
     return { weeks: wList, monthLabels: mLabels };
   }, [contributions]);
+
+  const gridWidth = Math.max(720, weeks.length * 14 + 32);
+
+  // Pick up to 12 evenly distributed high-activity green cells for the Mini Sıraç crew to carry in
+  const deliveryTargets = useMemo(() => {
+    if (!weeks.length) return [];
+    const candidates = [];
+    weeks.forEach((week, colIdx) => {
+      week.forEach((day, rowIdx) => {
+        if (day && day.level >= 2) {
+          candidates.push({
+            date: day.date,
+            level: day.level,
+            x: 30 + colIdx * 14,
+            y: 18 + rowIdx * 14,
+          });
+        }
+      });
+    });
+    const pool = candidates.length >= 6
+      ? candidates
+      : weeks.flatMap((week, colIdx) =>
+          week
+            .map((day, rowIdx) => (day && day.level >= 1 ? { date: day.date, level: day.level, x: 30 + colIdx * 14, y: 18 + rowIdx * 14 } : null))
+            .filter(Boolean)
+        );
+    if (!pool.length) return [];
+    const count = Math.min(12, pool.length);
+    const picked = [];
+    for (let i = 0; i < count; i += 1) {
+      const idx = Math.min(pool.length - 1, Math.floor((i * (pool.length - 1)) / Math.max(1, count - 1)));
+      picked.push(pool[idx]);
+    }
+    return picked;
+  }, [weeks]);
+
+  const targetDateSet = useMemo(() => new Set(deliveryTargets.map((t) => t.date)), [deliveryTargets]);
+
+  const handleDeliver = useCallback((date) => {
+    setDeliveredDates((prev) => {
+      if (prev.has(date)) return prev;
+      const next = new Set(prev);
+      next.add(date);
+      return next;
+    });
+  }, []);
+
+  const handleCrewComplete = useCallback(() => {
+    setCrewDone(true);
+    setCrewPaused(false);
+  }, []);
+
+  const handleYearChange = (y) => {
+    setSelectedYear(y);
+    setDeliveredDates(new Set());
+    setCrewDone(false);
+    setCrewPaused(false);
+    setCrewRunId((id) => id + 1);
+  };
+
+  const handleCrewControl = () => {
+    if (crewDone) {
+      setDeliveredDates(new Set());
+      setCrewDone(false);
+      setCrewPaused(false);
+      setCrewRunId((id) => id + 1);
+      return;
+    }
+    setCrewPaused((p) => !p);
+  };
 
   useEffect(() => {
     const chart = containerRef.current;
@@ -241,7 +339,7 @@ export default function GitHubCommitHistory() {
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
-                  onClick={() => setSelectedYear(y)}
+                  onClick={() => handleYearChange(y)}
                   className={`gh-year-btn ${isSelected ? 'is-selected' : ''}`}
                 >
                   {y}
@@ -277,7 +375,7 @@ export default function GitHubCommitHistory() {
             {weeks.length === 0 ? (
               <div className="gh-grid-placeholder" aria-hidden="true" />
             ) : (
-              <div className="gh-grid-inner" style={{ width: `${Math.max(720, weeks.length * 14 + 32)}px` }}>
+              <div className="gh-grid-inner gh-grid-with-crew" style={{ width: `${gridWidth}px` }}>
                 <div className="gh-months-row">
                   {monthLabels.map((m, mIdx) => (
                     <span key={mIdx} style={{ left: `${m.colIndex * 14}px` }}>{m.name}</span>
@@ -294,22 +392,38 @@ export default function GitHubCommitHistory() {
                   <div className="gh-weeks-row" onMouseOver={handleGridOver} onMouseOut={handleGridOut} onClick={handleGridTap}>
                     {weeks.map((week, colIdx) => (
                       <div key={colIdx} className="gh-week-col">
-                        {week.map((day, rowIdx) => (
-                          day ? (
+                        {week.map((day, rowIdx) => {
+                          if (!day) return <span key={rowIdx} className="gh-day gh-day-empty" />;
+                          const isTarget = !reducedMotion && targetDateSet.has(day.date);
+                          const isDelivered = deliveredDates.has(day.date);
+                          const isPending = isTarget && !isDelivered && !crewDone;
+                          const stateClass = isPending ? ' gh-day-pending' : isTarget && isDelivered ? ' gh-day-delivered' : '';
+                          return (
                             <span
                               key={day.date}
-                              className="gh-day"
+                              className={`gh-day${stateClass}`}
                               data-date={day.date}
                               style={{ backgroundColor: palette[day.level || 0] }}
                             />
-                          ) : (
-                            <span key={rowIdx} className="gh-day gh-day-empty" />
-                          )
-                        ))}
+                          );
+                        })}
                       </div>
                     ))}
                   </div>
                 </div>
+
+                {crewInView && !reducedMotion && deliveryTargets.length > 0 && (
+                  <GitHubCommitCrew
+                    gridWidth={gridWidth}
+                    targets={deliveryTargets}
+                    palette={palette}
+                    active={crewInView}
+                    paused={crewPaused}
+                    runId={crewRunId}
+                    onDeliver={handleDeliver}
+                    onComplete={handleCrewComplete}
+                  />
+                )}
 
                 {hoveredDay && (
                   <div
@@ -330,12 +444,38 @@ export default function GitHubCommitHistory() {
           </div>
 
           <div className="gh-map-footer">
-            <span className="gh-legend-note gh-legend-desktop">
-              {isTr ? 'GitHub API ile senkronize' : 'Synced via GitHub API'}
-            </span>
-            <span className="gh-legend-note gh-legend-mobile">
-              {isTr ? 'Son aylar sağda · detay için dokun' : 'Recent on right · tap any day'}
-            </span>
+            <div className="gh-footer-left">
+              <span className="gh-legend-note gh-legend-desktop">
+                {isTr ? 'GitHub API ile senkronize' : 'Synced via GitHub API'}
+              </span>
+              <span className="gh-legend-note gh-legend-mobile">
+                {isTr ? 'Son aylar sağda · detay için dokun' : 'Recent on right · tap any day'}
+              </span>
+              {!reducedMotion && deliveryTargets.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleCrewControl}
+                  className="gh-crew-control-btn"
+                >
+                  {crewDone ? (
+                    <>
+                      <RotateCcw size={12} aria-hidden="true" />
+                      <span>{isTr ? 'Ekibi tekrar oynat' : 'Replay crew'}</span>
+                    </>
+                  ) : crewPaused ? (
+                    <>
+                      <Play size={12} aria-hidden="true" />
+                      <span>{isTr ? 'Devam et' : 'Resume'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pause size={12} aria-hidden="true" />
+                      <span>{isTr ? 'Duraklat' : 'Pause'}</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
             <div className="gh-legend-scale">
               <span>{isTr ? 'Az' : 'Less'}</span>
               {palette.map((color, cIdx) => (

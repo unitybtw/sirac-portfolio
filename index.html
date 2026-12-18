@@ -3,21 +3,25 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="color-scheme" content="light dark" />
+  <meta name="color-scheme" content="dark light" />
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Siraç Göktuğ Şimşek | Game Developer &amp; Software Engineer</title>
 
   <!-- Decide the first paint before React or the crew assets can appear. -->
-  <style>html{background:#fafafa}html.dark{background:#09090b}html.mini-crew-pending #root{visibility:hidden}</style>
+  <style>html{background:#fff}html[data-theme=dark]{background:#000}html.mini-crew-pending #root{visibility:hidden}</style>
   <script>
     (() => {
       const root = document.documentElement;
       let seen = false;
+      let theme = null;
       try {
         seen = sessionStorage.getItem('sirac-intro-seen') === '1';
-        root.classList.toggle('dark', localStorage.getItem('theme') === 'dark');
+        theme = localStorage.getItem('theme');
       } catch { /* Storage can be unavailable in private/embedded contexts. */ }
+      if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      root.dataset.theme = theme;
+      root.classList.toggle('dark', theme === 'dark');
       const type = performance.getEntriesByType('navigation')[0]?.type;
       const home = !location.hash || ['#home', '#hero'].includes(location.hash);
       const desktop = !matchMedia('(max-width: 768px)').matches;
@@ -82,7 +86,7 @@
   <meta name="publisher" content="Siraç Göktuğ Şimşek" />
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
   <link rel="canonical" href="https://unitybtw.github.io/sirac-portfolio/" />
-  <meta name="theme-color" content="#09090b" />
+  <meta name="theme-color" content="#ffffff" />
   <meta name="geo.region" content="TR-34" />
   <meta name="geo.placename" content="Istanbul" />
 

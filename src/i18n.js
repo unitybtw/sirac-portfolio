@@ -9,8 +9,8 @@ const resources = {
     en: {
         translation: {
             // ── Navigation ────────────────────────────────────────────────
-            "nav_name": "SIRAÇ G. ŞİMŞEK.",
-            "nav_name_mobile": "SIRAÇ.",
+            "nav_name": "SİRAÇ G. ŞİMŞEK.",
+            "nav_name_mobile": "SİRAÇ.",
             "nav_work": "projects.git",
             "nav_skills": "skills.css",
             "nav_about": "about",
@@ -157,7 +157,7 @@ const resources = {
             // ── Contact / Footer ──────────────────────────────────────────
             "footer_title": "Contact",
             "footer_subtitle": "Open to game development, software engineering, and internship opportunities.",
-            "footer_copyright": "SIRAÇ GÖKTUĞ ŞİMŞEK · OPEN TO WORK",
+            "footer_copyright": "SİRAÇ GÖKTUĞ ŞİMŞEK · OPEN TO WORK",
             "btn_transmit": "Send Message",
             "form_name": "Name",
             "form_email": "Email Address",
