@@ -33,6 +33,8 @@ vite-launch.mjs
 
 # Personal Photos & Privacy
 *portrait*
+!src/components/Portrait.jsx
+!public/assets/portrait.webp
 sirac_*
 scratch/
 websitev2/
