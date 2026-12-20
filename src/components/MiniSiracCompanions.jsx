@@ -7,18 +7,19 @@ import { seatedFrameAt, departureTimeFor } from '../utils/miniSiracTiming';
 const PLATES = {
   sit: { file: 'sit-phone-hd.webp?v=2', width: 201, height: 240 },
   run: { file: 'stand-run-hd.webp?v=2', width: 201, height: 240 },
-  point: { file: 'wave-point.webp', width: 160, height: 160 },
 };
 
 // Real Flow footage; the invisible ledge is anchored to the portrait's top edge.
+// he scrolls his phone on the portrait a while before he gets up and runs off
+const LINGER = 20;
+
 export default function MiniSiracCompanions() {
   const canvasRef = useRef(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
     const portrait = document.querySelector('[data-ascii-target="portrait"]');
-    const button = document.querySelector('[data-sirac-submit]');
-    if (!portrait || !button || !ctx) return;
+    if (!portrait || !ctx) return;
     const images = {};
     const removed = new Set();
     let hitTargets = [];
@@ -29,11 +30,9 @@ export default function MiniSiracCompanions() {
     let introPose = null;
     let seatedTime = 0;
     let heroVisible = false;
-    let contactVisible = false;
     let heroReady = false;
     let heroDone = false;
     let departureTime = Infinity;
-    let contactTime = 0;
     let dpr = 1;
     let lastDrawKey = '';
     let lastTargetsKey = '';
@@ -43,7 +42,6 @@ export default function MiniSiracCompanions() {
     let curtainOpen = false;
     let rectDirty = true;
     let portraitRect = null;
-    let buttonRect = null;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const clearPrevious = () => {
       if (fullClearNeeded) {
@@ -57,7 +55,7 @@ export default function MiniSiracCompanions() {
     };
     const draw = (name, frame, x, y, height) => {
       if (!images[name]) return;
-      const id = name === 'point' ? 'contact-companion' : 'portrait-companion';
+      const id = 'portrait-companion';
       if (removed.has(id)) return;
       if (id === 'portrait-companion') { canvas.dataset.portraitPlate = name; canvas.dataset.portraitFrame = String(frame); }
       const img = images[name];
@@ -73,10 +71,6 @@ export default function MiniSiracCompanions() {
       const width = cfg.width / cfg.height * height;
       return { id: 'portrait-companion', left: x + width * .2, right: x + width * .8, top: y + height * .06, bottom: y + height * .98, height };
     };
-    const computeContactTarget = (x, y, height) => {
-      const width = height;
-      return { id: 'contact-companion', left: x + width * .2, right: x + width * .8, top: y + height * .06, bottom: y + height * .98, height };
-    };
     const wake = () => {
       if (!raf && !disposed && !document.hidden) raf = requestAnimationFrame(tick);
     };
@@ -85,13 +79,16 @@ export default function MiniSiracCompanions() {
       baseURL: import.meta.env.BASE_URL,
       onLoad: (name, image) => {
         images[name] = image;
-        if (name === 'run' && heroReady) departureTime = departureTimeFor(seatedTime);
+        if (name === 'run' && heroReady) departureTime = departureTimeFor(seatedTime + LINGER);
         lastDrawKey = '';
         wake();
       },
     });
     const load = name => loader.load(name);
+    let headerBottom = 0;
+    const measureHeader = () => { headerBottom = document.querySelector('header.header')?.getBoundingClientRect().bottom || 0; };
     const resize = () => {
+      measureHeader();
       dpr = Math.min(devicePixelRatio || 1, 2);
       canvas.width = innerWidth * dpr;
       canvas.height = innerHeight * dpr;
@@ -103,7 +100,7 @@ export default function MiniSiracCompanions() {
     const ready = () => {
       introPose = null;
       rectDirty = true;
-      if (!heroReady) { heroReady = true; departureTime = departureTimeFor(seatedTime); }
+      if (!heroReady) { heroReady = true; departureTime = departureTimeFor(seatedTime + LINGER); }
       lastDrawKey = '';
       wake();
     };
@@ -122,17 +119,17 @@ export default function MiniSiracCompanions() {
     };
     const followPortrait = ({ detail }) => {
       introPose = detail;
-      if (detail.visible) { load('sit'); load('run'); }
+      if (detail.visible) load('sit');
       if (detail.settled && !heroReady) {
         heroReady = true;
-        departureTime = departureTimeFor(seatedTime);
+        departureTime = departureTimeFor(seatedTime + LINGER);
       }
       wake();
     };
     const checkStage = () => {
       stageOpen = Boolean(document.querySelector('.mini-crew-stage'));
       curtainOpen = Boolean(document.querySelector('.mini-crew-curtain'));
-      canvas.style.zIndex = stageOpen ? '99985' : '90';
+      canvas.style.zIndex = stageOpen ? '99985' : '40'; // under the header, over the page
       if (!stageOpen && !curtainOpen) ready();
     };
     const onScroll = () => { rectDirty = true; wake(); };
@@ -144,18 +141,21 @@ export default function MiniSiracCompanions() {
       lastTime = now;
       const onPortrait = !removed.has('portrait-companion') && (introPose ? introPose.visible && introPose.left + introPose.width * 0.68 < innerWidth + 40 : heroVisible);
       if (onPortrait && images.sit && !motion.matches) seatedTime += delta;
-      if (contactVisible && images.point && !motion.matches) contactTime += delta;
+      // the running footage is only needed when he gets up: fetch it well before that, not on page load
+      if (seatedTime > LINGER / 2) load('run');
 
       if (rectDirty) {
         portraitRect = onPortrait ? portrait.getBoundingClientRect() : null;
-        buttonRect = contactVisible ? button.getBoundingClientRect() : null;
         rectDirty = false;
       }
 
       let pDraw = null;
       if (onPortrait && (heroReady || introPose) && images.sit && !heroDone) {
         const rect = introPose || portraitRect || portrait.getBoundingClientRect();
-        const height = innerWidth <= 768 ? 72 : 148;
+        // small enough that, with the page at the top, his head clears the fixed header
+        // (the footage's seat is at 0.62 of the frame, the top of his head at 0.10)
+        const room = rect.top + (window.scrollY || 0) - headerBottom - 8;
+        const height = Math.round(Math.max(56, Math.min(innerWidth <= 768 ? 72 : 148, room / 0.52)));
         const width = 134 / 160 * height;
         const seatX = rect.left + rect.width * 0.68;
         const x = seatX - width * 0.25;
@@ -173,34 +173,15 @@ export default function MiniSiracCompanions() {
         }
       }
 
-      let cDraw = null;
-      if (contactVisible && images.point && !button.disabled && !curtainOpen && !removed.has('contact-companion')) {
-        const rect = buttonRect || button.getBoundingClientRect();
-        const height = innerWidth <= 768 ? 60 : 86;
-        const frame = motion.matches ? 110 : contactTime < 6 ? Math.min(95, Math.floor(contactTime * 16)) : 96 + Math.floor((contactTime - 6) * 16 % 24);
-        cDraw = { frame, rect, x: rect.left - 4, y: rect.top + rect.height * 0.5 - height * 0.82, height };
-      }
-
       const nextTargets = [];
       if (pDraw) nextTargets.push(computePortraitTarget(pDraw.name, pDraw.x, pDraw.y, pDraw.height));
-      if (cDraw) nextTargets.push(computeContactTarget(cDraw.x, cDraw.y, cDraw.height));
-      const drawKey = `${stageOpen ? 1 : 0}|${pDraw ? `${pDraw.name}:${pDraw.frame}:${Math.round(pDraw.x)}:${Math.round(pDraw.y)}:${pDraw.height}` : ''}|${cDraw ? `${cDraw.frame}:${Math.round(cDraw.x)}:${Math.round(cDraw.y)}:${cDraw.height}` : ''}`;
+      const drawKey = `${stageOpen ? 1 : 0}|${pDraw ? `${pDraw.name}:${pDraw.frame}:${Math.round(pDraw.x)}:${Math.round(pDraw.y)}:${pDraw.height}` : ''}`;
 
       if (drawKey !== lastDrawKey || fullClearNeeded) {
         lastDrawKey = drawKey;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         clearPrevious();
         if (pDraw) draw(pDraw.name, pDraw.frame, pDraw.x, pDraw.y, pDraw.height);
-        if (cDraw) {
-          const { rect } = cDraw;
-          dirtyBoxes.push({ x: Math.floor(rect.left) - 4, y: Math.floor(rect.top) - 66, w: Math.ceil(rect.width) + 8, h: Math.ceil(rect.height) + 68 });
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(rect.left - 2, rect.top - 64, rect.width + 4, rect.height + 64);
-          ctx.clip();
-          draw('point', cDraw.frame, cDraw.x, cDraw.y, cDraw.height);
-          ctx.restore();
-        }
       }
 
       hitTargets = nextTargets;
@@ -211,29 +192,21 @@ export default function MiniSiracCompanions() {
         window.dispatchEvent(new CustomEvent('mini-sirac-targets', { detail: { source: 'companions', targets: hitTargets } }));
       }
 
-      if (!motion.matches && ((onPortrait && (heroReady || introPose) && images.sit && !heroDone) || (contactVisible && images.point && !button.disabled && !removed.has('contact-companion')))) wake();
+      if (!motion.matches && onPortrait && (heroReady || introPose) && images.sit && !heroDone) wake();
       else lastTime = 0;
     }
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
-        if (entry.target === portrait) {
-          heroVisible = entry.isIntersecting;
-          if (heroVisible) { load('sit'); load('run'); }
-        } else {
-          const wasVisible = contactVisible;
-          contactVisible = entry.isIntersecting;
-          if (contactVisible) { load('point'); if (!wasVisible) contactTime = 0; }
-        }
+        heroVisible = entry.isIntersecting;
+        if (heroVisible) load('sit');
       }
       rectDirty = true;
       lastTime = 0;
       wake();
     });
     observer.observe(portrait);
-    observer.observe(button);
     const mutations = new MutationObserver(() => { rectDirty = true; checkStage(); wake(); });
     mutations.observe(document.body, { childList: true });
-    mutations.observe(button, { attributes: true, attributeFilter: ['disabled'] });
     window.addEventListener('mini-sirac-grabbed', grabbed);
     window.addEventListener('mini-sirac-start', reset);
     window.addEventListener('mini-sirac-ready', ready);

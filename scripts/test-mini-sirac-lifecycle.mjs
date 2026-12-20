@@ -67,6 +67,7 @@ async function mount(name) {
   };
   return {
     canvas, motion, frames, send, images, button, document,
+    flushTimers: () => { const queued = [...timers.values()]; timers.clear(); queued.forEach(callback => callback()); },
     loadImages: () => Promise.all(images.map(image => image.onload?.())),
     showContact: () => observed[0]([{ target: button, isIntersecting: true }]),
     changeButton: () => mutations.forEach(callback => callback()),
@@ -78,6 +79,8 @@ async function mount(name) {
 async function grabActor() {
   const app = await mount('MiniSiracDrag');
   app.send('mini-sirac-targets', { detail: { source: 'crew', targets: [{ id: 'title:0', left: 90, right: 150, top: 100, bottom: 250, height: 140 }] } });
+  assert.equal(app.images.length, 0, 'Drag footage is not fetched the moment a character appears');
+  app.flushTimers();
   await app.loadImages();
   app.send('pointerdown', { button: 0, pointerId: 1, clientX: 120, clientY: 140 });
   app.step(100);
@@ -121,20 +124,13 @@ app.showPortrait(); await app.images[0].onload(); app.step(100);
 assert(JSON.parse(app.canvas.dataset.siracTargets).some(target => target.id === 'portrait-companion'), 'The seated character remains visible when only the running atlas fails');
 app.dispose();
 
-app = await mount('MiniSiracCompanions');
-app.showContact(); await app.loadImages(); app.step(100);
-assert(app.frames.size > 0);
-app.button.disabled = true; app.changeButton(); app.step(200);
-assert.equal(app.frames.size, 0, 'Submitting a message pauses the hidden contact character');
-assert.equal(app.canvas.dataset.siracTargets, '[]');
-app.button.disabled = false; app.changeButton(); app.step(300);
-assert(app.frames.size > 0, 'Finishing submission wakes the character');
-assert(JSON.parse(app.canvas.dataset.siracTargets).some(target => target.id === 'contact-companion'));
-app.dispose();
-console.log('Companion recovery: missing running atlas and contact submission pause/resume passed.');
+console.log('Companion recovery: missing running atlas passed.');
 
 app = await mount('MiniSiracDrag');
 app.send('mini-sirac-targets', { detail: { source: 'crew', targets: [{ id: 'title:0', left: 90, right: 150, top: 100, bottom: 250, height: 140 }] } });
+assert.equal(app.images.length, 0);
+app.send('pointermove', { clientX: 120, clientY: 140 });
+assert(app.images.length > 0, 'Hovering one of them fetches the drag footage');
 await app.images[0].onload();
 app.send('pointermove', { clientX: 120, clientY: 140 });
 assert.notEqual(app.document.body.style.cursor, 'grab', 'Do not advertise grabbing until all required clips are ready');

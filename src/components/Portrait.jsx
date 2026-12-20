@@ -142,7 +142,7 @@ export default function Portrait({ src, alt, tr, theme }) {
 
   return (
     <figure className={`hero-photo portrait is-${mode}`}>
-      <div className="portrait-frame">
+      <div className="portrait-frame" data-ascii-target="portrait">
         <img
           ref={imgRef}
           src={src}

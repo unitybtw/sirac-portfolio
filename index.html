@@ -8,15 +8,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Siraç Göktuğ Şimşek | Game Developer &amp; Software Engineer</title>
 
-  <!-- Decide the first paint before React or the crew assets can appear. -->
-  <style>html{background:#fff}html[data-theme=dark]{background:#000}html.mini-crew-pending #root{visibility:hidden}</style>
+  <!-- Decide the theme and entrance motion before the first paint. -->
+  <style>html{background:#fff}html[data-theme=dark]{background:#000}</style>
   <script>
     (() => {
       const root = document.documentElement;
-      let seen = false;
       let theme = null;
       try {
-        seen = sessionStorage.getItem('sirac-intro-seen') === '1';
         theme = localStorage.getItem('theme');
       } catch { /* Storage can be unavailable in private/embedded contexts. */ }
       if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
@@ -24,28 +22,7 @@
       root.classList.toggle('dark', theme === 'dark');
       const type = performance.getEntriesByType('navigation')[0]?.type;
       const home = !location.hash || ['#home', '#hero'].includes(location.hash);
-      const desktop = !matchMedia('(max-width: 768px)').matches;
-      const intro = desktop && !seen && home && type !== 'reload' && type !== 'back_forward' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      root.dataset.intro = intro ? 'pending' : 'skip';
       root.dataset.enterMotion = type === 'reload' || type === 'back_forward' || !home ? 'off' : 'on';
-      if (intro) {
-        root.classList.add('mini-crew-pending');
-        // Start atlas requests alongside the app, not after React has mounted.
-        for (const name of ['carry', 'push', 'carry-release', 'push-release']) {
-          const link = document.createElement('link');
-          link.rel = 'preload';
-          link.as = 'image';
-          link.href = `/assets/mini-sirac/${name}.webp`;
-          document.head.append(link);
-        }
-        setTimeout(() => {
-          // Fail open if the application or assets cannot initialize promptly.
-          if (root.dataset.intro === 'pending' && root.classList.contains('mini-crew-pending')) {
-            root.dataset.intro = 'skip';
-            root.classList.remove('mini-crew-pending');
-          }
-        }, 2200);
-      }
     })();
   </script>
 
@@ -74,9 +51,7 @@
 
   <!-- Load the exact local variable fonts before application text is painted. -->
   <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/inter-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/outfit-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/fonts/fonts.css">
 
   <!-- Authoritative SEO & Metadata -->

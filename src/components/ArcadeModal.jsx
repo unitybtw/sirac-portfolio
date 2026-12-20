@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import {
   X, Gamepad2, Trophy, Medal, Award, Search, Shuffle, Maximize, Minimize,
@@ -13,7 +13,16 @@ import '../arcade.css';
 
 const FIREBASE_DB = 'https://sirac-portfolio-default-rtdb.europe-west1.firebasedatabase.app';
 
-export default function ArcadeModal({
+// framer-motion stays inside this lazy chunk: the page itself never loads it
+export default function ArcadeModal(props) {
+  return (
+    <MotionConfig reducedMotion="user">
+      <ArcadeModalBody {...props} />
+    </MotionConfig>
+  );
+}
+
+function ArcadeModalBody({
   isOpen,
   setIsOpen,
   activeGameId,

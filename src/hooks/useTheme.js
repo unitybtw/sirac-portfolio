@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { themeWave } from '../lib/themeWave';
 
 const THEME_COLORS = { dark: '#000000', light: '#ffffff' };
 
@@ -23,18 +24,16 @@ function applyTheme(theme) {
 export function useTheme() {
   const [theme, setTheme] = useState(readTheme);
 
-  const toggle = useCallback(() => {
-    const next = readTheme() === 'dark' ? 'light' : 'dark';
-    const commit = () => {
+  // origin: where the new theme spreads from (the switch's centre, in viewport px)
+  const toggle = useCallback((origin) => {
+    const prev = readTheme();
+    const next = prev === 'dark' ? 'light' : 'dark';
+    const commit = () => flushSync(() => {
       applyTheme(next);
       setTheme(next);
-    };
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (document.startViewTransition && !reduced) {
-      document.startViewTransition(() => flushSync(commit));
-    } else {
-      commit();
-    }
+    });
+    const at = origin || { x: window.innerWidth / 2, y: 0 };
+    themeWave(commit, { x: at.x, y: at.y, from: THEME_COLORS[prev], to: THEME_COLORS[next] });
   }, []);
 
   return { theme, toggle };

@@ -63,7 +63,17 @@ export default function MiniSiracDrag() {
     });
     const preload = () => { for (const name of ['grab', 'hold', 'release', 'walk']) loader.load(name); };
     const canGrab = () => ['grab', 'hold', 'release', 'walk'].every(name => images[name]);
-    const receive = ({ detail }) => { targets.set(detail.source, detail.targets); if (detail.targets.length) preload(); };
+    // ~1.8 MB of footage: fetched when a hand comes near one of them, or once the page has gone quiet
+    let idlePreload = 0;
+    const receive = ({ detail }) => {
+      targets.set(detail.source, detail.targets);
+      if (detail.targets.length && !idlePreload) {
+        idlePreload = setTimeout(() => {
+          if (window.requestIdleCallback) window.requestIdleCallback(preload, { timeout: 4000 });
+          else preload();
+        }, 7000);
+      }
+    };
     const reset = () => {
       loader.retryFailed();
       clearTimeout(clickTimer);
@@ -93,7 +103,8 @@ export default function MiniSiracDrag() {
     };
     const hoverMove = (event) => {
       if (active?.held) return;
-      if (!canGrab() || (!targets.size && !active && !parked.length)) {
+      if (!canGrab() && hit(event.clientX, event.clientY)) preload();
+      if (!canGrab() || (!targets.size && !active && !parked.length) || document.documentElement?.classList.contains('is-fighting')) {
         setCursor(originalCursor);
         return;
       }
@@ -101,7 +112,9 @@ export default function MiniSiracDrag() {
       setCursor(hovering ? 'grab' : originalCursor);
     };
     const down = (event) => {
+      if (event.button === 0 && !canGrab() && hit(event.clientX, event.clientY)) preload();
       if (event.button !== 0 || !canGrab() || active?.held) return;
+      if (document.documentElement?.classList.contains('is-fighting')) return; // the mouse is a gun now
       if (event.target instanceof Element && event.target.closest('.mini-crew-controls')) return;
       const target = hit(event.clientX, event.clientY);
       const own = [active, ...parked].find(actor => contains(actor, event.clientX, event.clientY));
@@ -217,6 +230,7 @@ export default function MiniSiracDrag() {
     ensureSurface(false);
     return () => {
       disposed = true; loader.dispose(); clearTimeout(clickTimer); cancelAnimationFrame(raf);
+      clearTimeout(idlePreload);
       reduced.removeEventListener('change', motionChanged);
       window.removeEventListener('click', click, true);
       window.removeEventListener('keydown', key); setCursor(originalCursor);

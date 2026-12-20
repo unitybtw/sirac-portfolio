@@ -9,14 +9,15 @@ function boot({type='navigate',hash='',seen=false,reduced=false,storageBlocked=f
   vm.runInNewContext(source,{document:{documentElement:root,createElement:()=>({}),head:{append:link=>preloads.push(link)}},sessionStorage:storage(seen?'1':null),localStorage:storage('dark'),performance:{getEntriesByType:()=>[{type}]},location:{hash},matchMedia:()=>({matches:reduced}),setTimeout:callback=>timers.push(callback)});
   return {root,classes,timers,preloads};
 }
-let result=boot();assert.equal(result.root.dataset.enterMotion,'on');assert.equal(result.root.dataset.intro,'pending');assert(result.classes.has('mini-crew-pending'));assert(result.classes.has('dark'));
-for (const options of [{type:'reload'},{type:'back_forward'},{seen:true},{hash:'#contact'},{reduced:true}]) {
- result=boot(options);assert.equal(result.root.dataset.intro,'skip');if(options.type || options.hash)assert.equal(result.root.dataset.enterMotion,'off');assert(!result.classes.has('mini-crew-pending'));
+let result=boot();assert.equal(result.root.dataset.enterMotion,'on');assert(result.classes.has('dark'));assert.equal(result.preloads.length,0,'Nothing heavy is fetched before the app mounts');
+for (const options of [{type:'reload'},{type:'back_forward'},{hash:'#contact'}]) {
+ result=boot(options);assert.equal(result.root.dataset.enterMotion,'off');
 }
-result=boot({storageBlocked:true});assert.equal(result.root.dataset.intro,'pending');result.timers[0]();assert.equal(result.root.dataset.intro,'skip');assert(!result.classes.has('mini-crew-pending'));
+result=boot({storageBlocked:true});assert.equal(result.root.dataset.enterMotion,'on');assert.equal(result.timers.length,0);
+assert(!html.includes('mini-crew-pending'),'No leftover intro can hide the page');
 const app=await readFile('src/App.jsx','utf8');assert(!app.includes('window.scrollTo(0, 0)'));assert(!app.includes('immediate: true'));
 const css=await readFile('src/index.css','utf8');assert(!/section:not\(#hero\)\s*\{[^}]*content-visibility:\s*auto/.test(css));
-console.log('Initial paint: first visit, reload, history, anchors, session reuse, reduced motion, blocked storage and timeout fallback passed.');
+console.log('Initial paint: first visit, reload, history, anchors, blocked storage, no hidden root and no eager atlases passed.');
 
 // The no-JS document must never paint as a competing layout before React mounts.
 assert.match(html, /<div id="root">\s*<noscript>/);
@@ -28,12 +29,11 @@ assert.equal(faces.length,4);
 for(const [,face] of faces) {
  assert.match(face,/font-display:\s*optional/);
  const name=face.match(/url\(\.\/([^)]+)\)/)[1];
- assert(html.includes(`href="/fonts/${name}" as="font"`));
+ // the page is set in Inter; Outfit is only for the arcade, which loads it when it opens
+ if(name.startsWith('inter')) assert(html.includes(`href="/fonts/${name}" as="font"`));
+ else assert(!html.includes(`href="/fonts/${name}" as="font"`));
  const bytes=await readFile(`public/fonts/${name}`);
  assert.equal(bytes.subarray(0,4).toString(),'wOF2');
 }
 console.log('Typography: local variable fonts, early preloads, no late swaps, no competing static layout or theme bootstrap passed.');
 
-result=boot();assert.equal(result.preloads.length,4,'First visits request atlases before the app mounts');
-for(const options of [{type:'reload'},{seen:true},{reduced:true}]) assert.equal(boot(options).preloads.length,0,'Skipped intros must not eagerly download atlases');
-result=boot();result.root.dataset.intro='rebuilding';result.timers[0]();assert(result.classes.has('mini-crew-pending'),'The first-visit timeout must not cancel a fullscreen rebuild');

@@ -1,8 +1,12 @@
+import CvButton from './components/CvButton';
+import MiniSiracCrew from './components/MiniSiracCrew';
+import MiniSiracCompanions from './components/MiniSiracCompanions';
+import MiniSiracDrag from './components/MiniSiracDrag';
+import ThemeSwitch from './components/ThemeSwitch';
 import React, { useEffect, useRef, useState, useCallback, Suspense } from 'react';
 import Lenis from 'lenis';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight } from 'lucide-react';
-import { MotionConfig } from 'framer-motion';
 import { createScrollFrameLoop } from './utils/scrollFrameLoop';
 import { LINKEDIN_URL } from './i18n';
 import GitHubCommitHistory from './GitHubCommitHistory';
@@ -146,10 +150,7 @@ function App() {
   };
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.classList.remove('mini-crew-pending');
-    root.dataset.intro = 'skip';
-    root.lang = tr ? 'tr' : 'en';
+    document.documentElement.lang = tr ? 'tr' : 'en';
   }, [tr]);
 
   useEffect(() => {
@@ -396,14 +397,11 @@ function App() {
           <a href="#software" className="nav-link hide-sm">{tr ? 'Yazılım' : 'Software'}</a>
           <a href="#experience" className="nav-link hide-sm">{tr ? 'Deneyim' : 'Experience'}</a>
           <a href="#contact" className="nav-link">{tr ? 'İletişim' : 'Contact'}</a>
-          <button type="button" className="nav-link" onClick={toggleTheme} aria-label={theme === 'dark' ? (tr ? 'Açık temaya geç' : 'Switch to light theme') : (tr ? 'Koyu temaya geç' : 'Switch to dark theme')}>
-            <span className="theme-swatch" aria-hidden="true" />
-            <span className="hide-sm">{theme === 'dark' ? (tr ? 'Açık' : 'Light') : (tr ? 'Koyu' : 'Dark')}</span>
-          </button>
+          <ThemeSwitch theme={theme} onToggle={toggleTheme} tr={tr} />
           <button type="button" className="nav-link" onClick={toggleLanguage} aria-label={tr ? 'Switch to English' : 'Türkçeye geç'} lang={tr ? 'en' : 'tr'}>
             {tr ? 'EN' : 'TR'}
           </button>
-          <a href={`${baseUrl}cv.pdf`} target="_blank" rel="noopener noreferrer" className="nav-link nav-cv">CV</a>
+          <CvButton href={`${baseUrl}cv.pdf`} tr={tr} />
         </nav>
       </header>
 
@@ -587,7 +585,7 @@ function App() {
               <textarea id="message" name="message" rows={4} value={formState.message} onChange={handleFormChange} required disabled={submitStatus === 'sending'} />
             </div>
             <div className="form-foot">
-              <button data-sirac-submit type="submit" className="submit" disabled={submitStatus === 'sending'}>
+              <button type="submit" className="submit" disabled={submitStatus === 'sending'}>
                 {submitStatus === 'sending' ? t('form_sending') : t('form_submit')}
               </button>
               {submitStatus === 'success' && <p className="form-status" role="status">{t('form_success')}</p>}
@@ -611,19 +609,21 @@ function App() {
 
       <Knight />
       <FightHud tr={tr} />
+      {/* tiny Siraçs: on the portrait, by the contact button, bringing in each section; all can be picked up */}
+      <MiniSiracCompanions />
+      <MiniSiracCrew />
+      <MiniSiracDrag />
 
       {(isArcadeOpen || arcadeHasOpened) && (
         <Suspense fallback={null}>
-          <MotionConfig reducedMotion="user">
-            <ArcadeModal
-              isOpen={isArcadeOpen}
-              setIsOpen={setIsArcadeOpen}
-              activeGameId={activeGameId}
-              setActiveGameId={setActiveGameId}
-              gameReloadKey={gameReloadKey}
-              setGameReloadKey={setGameReloadKey}
-            />
-          </MotionConfig>
+          <ArcadeModal
+            isOpen={isArcadeOpen}
+            setIsOpen={setIsArcadeOpen}
+            activeGameId={activeGameId}
+            setActiveGameId={setActiveGameId}
+            gameReloadKey={gameReloadKey}
+            setGameReloadKey={setGameReloadKey}
+          />
         </Suspense>
       )}
     </>

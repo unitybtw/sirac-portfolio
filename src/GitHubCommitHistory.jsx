@@ -62,8 +62,27 @@ export default function GitHubCommitHistory() {
     return () => observer.disconnect();
   }, []);
 
+  // The section is near the end of the page: fetch nothing for it until the visitor gets close
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || !('IntersectionObserver' in window)) {
+      setNear(true);
+      return undefined;
+    }
+    const obs = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        setNear(true);
+        obs.disconnect();
+      }
+    }, { rootMargin: '1200px 0px' });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
   // Load cached contribution data asynchronously so it stays out of the critical initial JS bundle
   useEffect(() => {
+    if (!near) return undefined;
     let mounted = true;
     const ctrl = new AbortController();
 
@@ -93,13 +112,13 @@ export default function GitHubCommitHistory() {
 
     const schedule = window.requestIdleCallback || ((cb) => setTimeout(cb, 1200));
     const cancelSchedule = window.cancelIdleCallback || clearTimeout;
-    const handle = schedule(refreshLive, { timeout: 3500 });
+    const handle = schedule(refreshLive, { timeout: 1500 });
     return () => {
       mounted = false;
       ctrl.abort();
       cancelSchedule(handle);
     };
-  }, []);
+  }, [near]);
 
   const currentYearData = useMemo(
     () => (allData ? (allData[selectedYear] || allData.last || {}) : {}),

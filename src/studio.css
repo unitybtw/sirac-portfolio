@@ -239,24 +239,146 @@ img { display: block; max-inline-size: 100%; block-size: auto; }
 }
 .nav-link:hover { color: var(--ink); }
 
-.nav-cv {
+/* The CV button is a little printer (see components/CvButton.jsx): a slot opens
+   along its bottom edge, a 1-bit sheet feeds out under the header and is printed
+   line by line, and the label rolls from CV to PDF. */
+.cv-printer {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 40px;
+}
+.cv-button {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  min-block-size: 32px;
+  padding-inline: 12px;
+  font-size: 0.9375rem;
+  font-weight: 500;
   color: var(--bg);
   background: var(--ink);
-  padding-inline: 12px;
-  min-block-size: 32px;
+  transition: transform 0.18s var(--ease);
+  -webkit-tap-highlight-color: transparent;
 }
-.nav-cv:hover { color: var(--bg); opacity: 0.8; }
+.cv-button:active { transform: translateY(1px); }
+.cv-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+/* the paper slot: a slit that opens across the bottom of the button */
+.cv-button::after {
+  content: '';
+  position: absolute;
+  inset-inline: 6px;
+  inset-block-end: 3px;
+  block-size: 2px;
+  background: var(--bg);
+  transform: scaleX(0);
+  transition: transform 0.32s var(--ease);
+}
+.cv-roll {
+  display: grid;
+  block-size: 1.25em;
+  line-height: 1.25em;
+  overflow: hidden;
+  text-align: center;
+}
+.cv-roll > span {
+  grid-area: 1 / 1;
+  transition: transform 0.42s cubic-bezier(0.7, 0, 0.2, 1);
+}
+.cv-roll > span + span { transform: translateY(110%); }
+.cv-sheet {
+  position: absolute;
+  inset-block-start: calc(50% + 12px);
+  inset-inline-start: 50%;
+  z-index: 0;
+  inline-size: 46px;
+  block-size: 88px;
+  translate: -50% 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .cv-button:hover::after,
+  .cv-button:focus-visible::after { transform: scaleX(1); }
+  .cv-button:hover .cv-roll > span:first-child,
+  .cv-button:focus-visible .cv-roll > span:first-child { transform: translateY(-110%); }
+  .cv-button:hover .cv-roll > span + span,
+  .cv-button:focus-visible .cv-roll > span + span { transform: translateY(0); }
+}
+/* no hover on a phone: no sheet and no roll, so the button keeps the width of "CV" */
+@media (hover: none) {
+  .cv-sheet,
+  .cv-roll > span + span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-button::after,
+  .cv-roll > span { transition: none; }
+}
 
-/* Half black, half white: both themes in one mark. */
-.theme-swatch {
-  inline-size: 12px;
-  block-size: 12px;
-  border-radius: 50%;
-  border: 1px solid var(--ink);
-  background: linear-gradient(90deg, var(--ink) 50%, var(--bg) 50%);
-  transition: transform 0.5s var(--ease);
+/* Tiny Siraçs: real footage, shown in black and white like the portrait. */
+.mini-sirac-layer,
+.mini-sirac-companions {
+  position: fixed;
+  inset: 0;
+  inline-size: 100vw;
+  block-size: 100vh;
+  z-index: 40;
+  pointer-events: none;
+  filter: grayscale(1) contrast(1.06);
 }
-html[data-theme='dark'] .theme-swatch { transform: rotate(180deg); }
+/* on the dark page his black suit would vanish: lift it and rim him in light */
+html[data-theme='dark'] .mini-sirac-layer,
+html[data-theme='dark'] .mini-sirac-companions {
+  filter: grayscale(1) brightness(1.9) contrast(0.95)
+    drop-shadow(0 0 0.6px rgb(255 255 255 / 0.95)) drop-shadow(0 0 0.6px rgb(255 255 255 / 0.5));
+}
+.section-label[data-crew] { will-change: transform; }
+html.is-fighting .mini-sirac-layer,
+html.is-fighting .mini-sirac-companions { visibility: hidden; }
+
+/* The theme switch: a 1-bit pixel track, sun by day, moon by night. */
+.theme-switch {
+  display: inline-grid;
+  place-items: center;
+  min-block-size: 40px;
+  padding-inline: 4px;
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.theme-switch-pixels {
+  display: block;
+  inline-size: 52px;
+  block-size: 26px;
+  image-rendering: pixelated;
+  transition: transform 0.18s var(--ease);
+}
+.theme-switch:active .theme-switch-pixels { transform: scale(0.92); }
+@media (max-width: 520px) {
+  .theme-switch { padding-inline: 2px; }
+  .theme-switch-pixels { inline-size: 39px; block-size: 19.5px; }
+}
+
+/* The theme changes in a dithered wave from the switch (see lib/themeWave.js). */
+.theme-wave {
+  position: fixed;
+  inset: 0;
+  inline-size: 100vw;
+  block-size: 100vh;
+  z-index: 2147483000;
+  pointer-events: none;
+  image-rendering: pixelated;
+  view-transition-name: theme-wave;
+}
+html.transition-theme::view-transition-old(root),
+html.transition-theme::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.transition-theme::view-transition-old(root) { z-index: 1; }
+html.transition-theme::view-transition-new(root) { z-index: 2; }
+::view-transition-group(theme-wave) { animation: none; z-index: 3; }
+::view-transition-old(theme-wave) { display: none; }
+::view-transition-new(theme-wave) { animation: none; }
 
 /* ── Hero ──────────────────────────────────────────────────────── */
 
