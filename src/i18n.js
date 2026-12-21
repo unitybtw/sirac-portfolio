@@ -177,7 +177,7 @@ const resources = {
                 "amir_title": "A.M.I.R. — Case: Found Nothing",
                 "amir_desc": "Stylized 3D noir mystery puzzle built in Unity for IKU Halloween Jam '26. Inspect five lived-in rooms, narrow the camera frame around innocent details to stage suspicious evidence, wait for physical prints, and submit your 3-photo dossier.",
                 "m_title": "Legend of the Three Masks",
-                "m_desc": "3D adventure game published on Itch.io. Explore levels, find ancient masks, and solve environmental puzzles. Developed in Unity and C#.",
+                "m_desc": "You are trapped in an ancient temple, and the way out depends on the face you wear. The angry mask breaks cracked walls, the happy one runs and jumps where nobody should reach, the neutral one sees things as they are.",
                 "signal_title": "Signal: Audio Feedback Utility",
                 "signal_desc": "macOS menu bar utility providing real-time mechanical keyboard audio feedback across 15+ profiles with live WPM telemetry. Built with Swift and Core Audio.",
                 "aether_title": "Aether Command: Gesture Controller",
@@ -357,7 +357,7 @@ const resources = {
                 "amir_title": "A.M.I.R. — Case: Found Nothing",
                 "amir_desc": "IKU Halloween Jam '26 için Unity ile geliştirilen stilize 3D noir gizem oyunu. Beş farklı odayı araştır, analog kamerayla masum ayrıntıları şüpheli görünecek şekilde kadrajla ve üç karelik delil dosyanı sun.",
                 "m_title": "Legend of the Three Masks",
-                "m_desc": "Itch.io üzerinde yayınlanmış 3D macera oyunu. Bölümleri keşfet, antik maskeleri bul ve bulmacaları çöz. Unity ve C# ile geliştirildi.",
+                "m_desc": "Kadim bir tapınakta kapana kısıldın ve çıkış, takındığın yüze bağlı. Kızgın maske çatlak duvarları kırar, mutlu maske ulaşılmaz görünen yerlere koşup zıplar, nötr maske dünyayı olduğu gibi gösterir.",
                 "signal_title": "Signal: Tuş Sesi Geri Bildirimi",
                 "signal_desc": "Yazdığın her tuşa gerçek zamanlı mekanik klavye ses geri bildirimi veren (15+ ses profili) ve anlık WPM takibi sunan macOS menü çubuğu aracı. Native Swift ve Core Audio ile geliştirildi.",
                 "aether_title": "Aether Command: Hareket Denetleyici",
@@ -369,11 +369,20 @@ const resources = {
     }
 };
 
+// The visitor's own choice first, then their browser's language.
+function startLanguage() {
+    try {
+        const saved = localStorage.getItem('lang');
+        if (saved === 'tr' || saved === 'en') return saved;
+    } catch { /* storage blocked */ }
+    return navigator.language?.toLowerCase().startsWith('tr') ? 'tr' : 'en';
+}
+
 i18n
     .use(initReactI18next)
     .init({
         resources,
-        lng: "en",
+        lng: startLanguage(),
         fallbackLng: "en",
         interpolation: {
             escapeValue: false

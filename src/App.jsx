@@ -14,12 +14,14 @@ import { LocalTime, CopyEmail } from './components/Details';
 import { useTheme } from './hooks/useTheme';
 import LanternWall from './components/LanternWall';
 import Portrait from './components/Portrait';
-import Knight from './components/Knight';
+import NameKeys from './components/NameKeys';
+import LanternCover from './components/LanternCover';
 import { Armory, FightHud } from './components/Armory';
 
+// the knight and his fight are the heaviest code here and nothing waits for them
+const Knight = React.lazy(() => import('./components/Knight'));
 const ArcadeModal = React.lazy(() => import('./components/ArcadeModal'));
 
-const HEADER_OFFSET = -60;
 const EMAIL = 'sgoktug34@gmail.com';
 const PORTRAIT = `${import.meta.env.BASE_URL}assets/portrait.webp`;
 
@@ -71,8 +73,12 @@ function useLenis() {
       e.preventDefault();
       lenis.resize();
       if (href === '#top') lenis.scrollTo(0, { duration: 0.85 });
-      else lenis.scrollTo(section, { duration: 0.9, offset: HEADER_OFFSET });
+      else lenis.scrollTo(section, { duration: 0.9 });
       frames.wake();
+      // what the browser would have done for a plain anchor: the address, and where Tab goes next
+      if (window.location.hash !== href) window.history.pushState(null, '', href === '#top' ? window.location.pathname + window.location.search : href);
+      if (!section.hasAttribute('tabindex')) section.setAttribute('tabindex', '-1');
+      section.focus({ preventScroll: true });
     };
     document.addEventListener('click', handleAnchorClick);
 
@@ -146,7 +152,7 @@ function App() {
   const toggleLanguage = () => {
     const nextLang = tr ? 'en' : 'tr';
     i18n.changeLanguage(nextLang);
-    document.documentElement.lang = nextLang;
+    try { localStorage.setItem('lang', nextLang); } catch { /* storage blocked: the choice lasts for this visit */ }
   };
 
   useEffect(() => {
@@ -156,6 +162,13 @@ function App() {
   useEffect(() => {
     const raf = requestAnimationFrame(() => setLoaded(true));
     return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // The browser looks for #contact before React has drawn it, so a shared link would open at the top.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    const target = id && id !== 'top' && window.scrollY < 2 ? document.getElementById(id) : null;
+    target?.scrollIntoView();
   }, []);
 
   useEffect(() => {
@@ -211,7 +224,7 @@ function App() {
           paragraphs: [
             'The Lighten Road’da beş kişilik ekibin baş geliştiricisi ve sistem mimarıydım: Unity 6 ve URP 2D ile üç bölümün entegrasyonunu, köz ekonomisini, mercek ve ayna bulmacalarını ve Windows/macOS sürümlerini üstlendim.',
             'IKU Halloween Jam ’26 için Unity ve C# ile stilize 3D noir gizem oyunu A.M.I.R. — Case: Found Nothing’i geliştirdim. Beş farklı sahnede analog kamera vizörü, kadraj bulmacaları ve fiziksel baskı delil sistemi kurguladım.',
-            'Itch.io üzerinde yayınlanan Legend of the Three Masks için URP render pipeline optimizasyonu, fizik tabanlı karakter kontrolcüleri ve Blender düşük poligon 3D sahne üretimi gerçekleştirdim.',
+            'Global Game Jam ’26’da Legend of the Three Masks’i geliştirdim: üç maskeyle yetenek değiştirilen, devriye gezen muhafızları, gizli geçitleri ve tuzakları olan 2D piksel sanat bir bulmaca platform oyunu.',
           ],
         },
         {
@@ -239,7 +252,7 @@ function App() {
           paragraphs: [
             'Lead developer and systems architect on The Lighten Road, a team of five: built level integration, the ember economy, lens and mirror puzzles, and the Windows and macOS builds in Unity 6 and URP 2D.',
             'Developed A.M.I.R. — Case: Found Nothing in Unity and C# for IKU Halloween Jam ’26: a stylized 3D noir mystery featuring an analog camera viewfinder, framing puzzles, and a 3-photo physical print dossier.',
-            'Built Legend of the Three Masks (itch.io) with physics-driven C# character controllers, URP scene optimization, and low-poly 3D environments modeled in Blender.',
+            'Built Legend of the Three Masks at Global Game Jam ’26: a 2D pixel-art puzzle platformer where three masks change what you can do, with guard AI, hidden passages, and traps.',
           ],
         },
         {
@@ -258,11 +271,11 @@ function App() {
   const education = tr
     ? [
         { id: 'iku', period: '2025 – bugün', title: 'Dijital Oyun Tasarımı', place: 'İstanbul Kültür Üniversitesi', paragraphs: [t('timeline_event_3_desc')] },
-        { id: 'school', period: '2020 – 2024', title: 'Fen ve matematik', place: 'Lise, sayısal alan', paragraphs: [t('timeline_event_1_desc')] },
+        { id: 'school', period: '2020 – 2024', title: 'Lise, sayısal alan', place: 'Cahit Zarifoğlu Lisesi', paragraphs: [t('timeline_event_1_desc')] },
       ]
     : [
         { id: 'iku', period: '2025 – now', title: 'B.Sc. Digital Game Design', place: 'Istanbul Kultur University', paragraphs: [t('timeline_event_3_desc')] },
-        { id: 'school', period: '2020 – 2024', title: 'Science and mathematics', place: 'High school', paragraphs: [t('timeline_event_1_desc')] },
+        { id: 'school', period: '2020 – 2024', title: 'High school, science and mathematics', place: 'Cahit Zarifoğlu Lisesi', paragraphs: [t('timeline_event_1_desc')] },
       ];
 
   const games = [
@@ -278,11 +291,15 @@ function App() {
         ? 'Üç bölümün oyun entegrasyonu, köz ekonomisi ve devreleri, mercek ve ayna sistemleri, LUMEN-OS arşiv terminali, menü ve arayüz, DualSense desteği, Windows ve macOS sürümleri.'
         : 'Integrated all three levels and built the ember economy and circuits, the lens and mirror systems, the LUMEN-OS archive terminal, menus and UI, DualSense support, and the Windows and macOS builds.',
       stack: 'Unity 6, URP 2D, C#',
-      image: 'https://img.itch.zone/aW1nLzM0MDU0ODEwLnBuZw==/original/mPNUMj.png',
+      image: `${baseUrl}assets/lighten.webp`,
+      shot: `${baseUrl}assets/lighten-play.webp`,
       w: 630,
       h: 500,
       pixel: true,
-      links: [{ label: tr ? 'itch.io’da oyna' : 'Play on itch.io', url: 'https://unitybtw.itch.io/the-lighten-road' }],
+      links: [
+        { label: tr ? 'itch.io’da oyna' : 'Play on itch.io', url: 'https://unitybtw.itch.io/the-lighten-road' },
+        { label: tr ? 'Kaynak kodu' : 'Source', url: 'https://github.com/unitybtw/the-lighten-road' },
+      ],
     },
     {
       id: 'amir',
@@ -292,17 +309,18 @@ function App() {
       description: t('games.amir_desc'),
       stack: 'Unity, C#, URP',
       image: `${baseUrl}assets/amir.webp`,
+      shot: `${baseUrl}assets/amir-play.webp`,
       w: 1376,
       h: 753,
       links: [{ label: tr ? 'itch.io’da oyna' : 'Play on itch.io', url: 'https://unitybtw.itch.io/amir' }],
     },
     {
       id: 'masks',
-      kind: tr ? '3D aksiyon' : '3D action',
-      context: 'itch.io',
+      kind: tr ? '2D bulmaca platform' : '2D puzzle platformer',
+      context: 'Global Game Jam ’26',
       name: t('games.m_title'),
       description: t('games.m_desc'),
-      stack: 'Unity, C#, URP, Blender',
+      stack: 'Unity 2D, C#',
       image: `${baseUrl}assets/masks.webp`,
       w: 1376,
       h: 768,
@@ -334,8 +352,8 @@ function App() {
 
   const renderProject = (p) => (
     <article key={p.id} className="project">
-      <div className={`project-media${p.pixel ? ' is-pixel' : ''}`}>
-        {p.isNova ? (
+      {p.isNova ? (
+        <div className="project-media">
           <img
             key={currentNova.id}
             src={`${baseUrl}assets/nova/${currentNova.image}`}
@@ -345,10 +363,10 @@ function App() {
             loading="lazy"
             decoding="async"
           />
-        ) : (
-          <img src={p.image} alt={p.name} width={p.w} height={p.h} loading="lazy" decoding="async" />
-        )}
-      </div>
+        </div>
+      ) : (
+        <LanternCover cover={p.image} shot={p.shot} name={p.name} width={p.w} height={p.h} pixel={p.pixel} tr={tr} />
+      )}
       <div className="project-text">
         <p className="project-meta">
           <span>{p.kind}</span>
@@ -359,13 +377,12 @@ function App() {
         {p.role && <p className="project-role"><strong>{tr ? 'Benim kısmım: ' : 'My part: '}</strong>{p.role}</p>}
         <p className="project-stack">{p.stack}</p>
         {p.isNova && (
-          <div className="views" role="tablist" aria-label={tr ? 'Nova Browser ekranları' : 'Nova Browser screens'}>
+          <div className="views" role="group" aria-label={tr ? 'Nova Browser ekranları' : 'Nova Browser screens'}>
             {NOVA_VIEWS.map((v, i) => (
               <button
                 key={v.id}
                 type="button"
-                role="tab"
-                aria-selected={novaViewIdx === i}
+                aria-pressed={novaViewIdx === i}
                 className={`view${novaViewIdx === i ? ' is-active' : ''}`}
                 onClick={() => setNovaViewIdx(i)}
               >
@@ -391,7 +408,7 @@ function App() {
       <a href="#work" className="skip-link">{tr ? 'Projelere atla' : 'Skip to work'}</a>
 
       <header className={`header${scrolled ? ' is-scrolled' : ''}`}>
-        <a href="#top" className="header-name">Siraç Göktuğ Şimşek</a>
+        <a href="#top" className="header-name">Siraç <span className="middle-name">Göktuğ </span>Şimşek</a>
         <nav className="header-nav" aria-label={tr ? 'Ana gezinme' : 'Primary navigation'}>
           <a href="#work" className="nav-link hide-sm">{tr ? 'Oyunlar' : 'Games'}</a>
           <a href="#software" className="nav-link hide-sm">{tr ? 'Yazılım' : 'Software'}</a>
@@ -408,11 +425,7 @@ function App() {
       <main id="top">
         {/* ── Hero ── */}
         <section className={`hero grid${loaded ? ' is-loaded' : ''}`} aria-labelledby="hero-name">
-          <h1 id="hero-name" className="hero-name">
-            <span className="line"><span>Siraç</span></span>
-            <span className="line"><span>Göktuğ</span></span>
-            <span className="line"><span>Şimşek</span></span>
-          </h1>
+          <NameKeys tr={tr} />
 
           <Portrait
             src={PORTRAIT}
@@ -607,7 +620,7 @@ function App() {
         </div>
       </footer>
 
-      <Knight />
+      <Suspense fallback={null}><Knight /></Suspense>
       <FightHud tr={tr} />
       {/* tiny Siraçs: on the portrait, by the contact button, bringing in each section; all can be picked up */}
       <MiniSiracCompanions />

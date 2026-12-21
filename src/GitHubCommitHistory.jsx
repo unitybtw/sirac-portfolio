@@ -10,7 +10,8 @@ const COLOR_LEVELS = {
   dark: ['rgba(255, 255, 255, 0.07)', '#0e4429', '#006d32', '#26a641', '#39d353'],
 };
 
-const YEARS = ['2026', '2025', '2024'];
+const THIS_YEAR = new Date().getFullYear();
+const YEARS = [0, 1, 2].map((back) => String(THIS_YEAR - back));
 
 export default function GitHubCommitHistory() {
   const { i18n } = useTranslation();
@@ -95,7 +96,8 @@ export default function GitHubCommitHistory() {
     async function refreshLive() {
       try {
         const results = await Promise.all(
-          ['last', ...YEARS].map(async (y) => {
+          ['last', YEARS[0], YEARS[1]].map( // older years are over: the bundled copy is final
+          async (y) => {
             try {
               const res = await fetch(`https://github-contributions-api.jogruber.de/v4/unitybtw?y=${y}`, { signal: ctrl.signal });
               if (res.ok) return [y, await res.json()];
@@ -341,7 +343,7 @@ export default function GitHubCommitHistory() {
       <div className="bento-card bento-col-12 gh-heatmap-card">
         <div className="gh-summary">
           <div className="gh-total-count">
-            <strong>{totalCount.toLocaleString()}</strong>{' '}
+            <strong>{totalCount.toLocaleString(isTr ? 'tr-TR' : 'en-US')}</strong>{' '}
             <span>
               {selectedYear === 'last'
                 ? (isTr ? 'son bir yıldaki toplam katkı' : 'contributions in the last year')
@@ -351,7 +353,7 @@ export default function GitHubCommitHistory() {
 
           <div className="gh-year-tabs" role="tablist" aria-label={isTr ? 'Yıl seçimi' : 'Select year'}>
             {YEARS.map((y) => {
-              const isSelected = selectedYear === y || (y === '2026' && selectedYear === 'last');
+              const isSelected = selectedYear === y || (y === YEARS[0] && selectedYear === 'last');
               return (
                 <button
                   key={y}
@@ -370,7 +372,7 @@ export default function GitHubCommitHistory() {
 
         <div className="gh-mobile-stats" aria-label={isTr ? 'Yıl özeti' : 'Year summary'}>
           <div className="gh-mobile-stat">
-            <strong>{totalCount.toLocaleString()}</strong>
+            <strong>{totalCount.toLocaleString(isTr ? 'tr-TR' : 'en-US')}</strong>
             <span>{isTr ? 'Toplam katkı' : 'Contributions'}</span>
           </div>
           <div className="gh-mobile-stat">

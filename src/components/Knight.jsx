@@ -73,7 +73,7 @@ function readPlatforms() {
     const y = Math.round(rect.top + pt + sy);
     list.push({ x0: rect.left + pl + sx, x1: rect.right - pr + sx, ya: y, yb: y, y, el, edge: 'top' });
   });
-  tops('.facts, .statement, .games-band, .skills > div, .project-media, .project-name, .project-stack, .sub-label, .table li, .entry:not(:first-child), .entry-body p:first-child, .gh-heatmap-card, .gh-heatmap-scroll, .armory, .rack, .colophon');
+  tops('.facts, .statement, .games-band, .skills > div, .project-media, .project-name, .project-stack, .sub-label, .table li, .entry:not(:first-child), .entry.is-open .entry-body p:first-child, .gh-heatmap-card, .gh-heatmap-scroll, .armory, .rack, .colophon');
   bottoms('.statement, .bio, .skills, .project-media, .project-desc, .project-role, .project-links, .table, .entries, .gh-heatmap-scroll, .gh-heatmap-card, .contact-email, .contact-actions, .field input, .field textarea, .form-foot, .rack, .rack-choice');
   // split very tall display text blocks (like the About statement) with a midpoint ledge so climbing stays effortless
   document.querySelectorAll('.statement').forEach((el) => {
@@ -137,6 +137,8 @@ export default function Knight() {
     let s = 2; // CSS pixels per sprite pixel
     let platforms = [];
     let raf = 0;
+    let nap = 0; // timer between looks while he kneels
+    let rest = null; // where he settles when the page stops: { el, edge, x, tries, floor }
     let clockOffset = 0; // the game clock runs ahead of the page's when a dev simulation fast-forwards it
     const clock = () => performance.now() + clockOffset;
     let last = clock();
@@ -392,6 +394,49 @@ export default function Knight() {
       return above.length ? pickClosestTo(above, mid) : null;
     };
 
+    // Where the words are on screen, in page coordinates.
+    const wordsOnScreen = () => {
+      const boxes = [];
+      for (const icon of document.querySelectorAll('.link svg, .table-go svg, .entry-toggle')) {
+        const r = icon.getBoundingClientRect();
+        if (r.bottom > 0 && r.top < vh) boxes.push({ l: r.left + window.scrollX, r: r.right + window.scrollX, t: r.top + window.scrollY, b: r.bottom + window.scrollY });
+      }
+      const range = document.createRange();
+      const sx = window.scrollX;
+      const sy = window.scrollY;
+      for (const root of document.querySelectorAll('main, footer')) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (!n.data.trim()) continue;
+          const around = n.parentElement.getBoundingClientRect();
+          if (around.bottom < 0 || around.top > vh || around.width < 2) continue;
+          range.selectNodeContents(n);
+          for (const r of range.getClientRects()) {
+            if (r.width > 1 && r.bottom > 0 && r.top < vh) boxes.push({ l: r.left + sx, r: r.right + sx, t: r.top + sy, b: r.bottom + sy });
+          }
+        }
+      }
+      return boxes;
+    };
+    // The nearest place in view to rest without standing on what you are reading.
+    const findRest = () => {
+      const words = wordsOnScreen();
+      const b = band();
+      const half = 13 * s;
+      let best = null;
+      for (const p of platforms) {
+        if (p.floor || ((p.y < b.top || p.y > b.bottom) && p !== me.on)) continue;
+        for (let x = p.x0 + half; x <= p.x1 - half; x += 12) {
+          const y = heightAt(p, x);
+          const cost = Math.abs(x - me.x) + Math.abs(y - me.y) * 1.8;
+          if (best && cost >= best.cost) continue;
+          const box = { l: x - half, r: x + half, t: y - H * s, b: y - 2 };
+          if (!words.some((w) => overlap(box, w))) best = { el: p.el, edge: p.edge, x, cost };
+        }
+      }
+      return best;
+    };
+
     const calm = (dt, now) => {
       const b = band();
       const p = me.on;
@@ -415,6 +460,20 @@ export default function Knight() {
         if (me.x < p.x0 + 8) { me.x = p.x0 + 8; me.dir = 1; }
         me.state = 'run';
       } else {
+        // look again when the page changes height under him (a row opened, the language changed)
+        const floor = platforms.find((q) => q.floor)?.y;
+        if (still > 0.3 && rest?.floor !== floor) rest = { ...findRest(), tries: 0, floor };
+        // settle beside the text, never on it
+        if (still > 0.3 && rest?.el && rest.tries < 240) {
+          const spot = platforms.find((q) => q.el === rest.el && q.edge === rest.edge);
+          if (spot && (spot !== p || Math.abs(me.x - rest.x) > 3)) {
+            rest.tries++;
+            idle = 0;
+            if (spot === p) walk(rest.x, RUN, dt);
+            else moveToward(spot, rest.x, 560, dt, now);
+            return;
+          }
+        }
         idle += dt;
         me.state = idle > 1.4 ? 'sit' : 'stand';
       }
@@ -2632,6 +2691,7 @@ export default function Knight() {
       if (scrollSpeed > 25) {
         scrollDir = scrollVel > 0 ? 1 : -1;
         still = 0;
+        rest = null; // reset here, not in calm(): he may be in the air while the page moves
       } else {
         still += dt;
       }
@@ -3209,7 +3269,16 @@ export default function Knight() {
       last = now;
       update(now, dt);
       draw(now);
-      raf = requestAnimationFrame(tick);
+      // kneeling on a still page he needs no 60 frames a second: look around ten times, and get up on a scroll
+      if (phase === 'idle' && me.state === 'sit' && still > 1 && fight.get().phase === 'idle') {
+        raf = 0;
+        nap = window.setTimeout(wakeUp, 100);
+      } else raf = requestAnimationFrame(tick);
+    };
+    const wakeUp = () => {
+      window.clearTimeout(nap);
+      nap = 0;
+      if (!raf && !document.hidden) raf = requestAnimationFrame(tick);
     };
 
     // ── input ──────────────────────────────────────────────────
@@ -3292,7 +3361,9 @@ export default function Knight() {
       if (document.hidden) {
         stopAllLoops();
         cancelAnimationFrame(raf);
+        window.clearTimeout(nap);
         raf = 0;
+        nap = 0;
       } else if (!raf) {
         last = clock();
         raf = requestAnimationFrame(tick);
@@ -3302,6 +3373,7 @@ export default function Knight() {
     resize();
     const listeners = [
       [window, 'resize', resize],
+      [window, 'scroll', wakeUp, { passive: true }],
       [window, 'pointermove', onMove, { passive: true }],
       [document, 'pointerdown', onDown, true],
       [window, 'pointerup', onUp, true],
@@ -3356,6 +3428,7 @@ export default function Knight() {
       bhFx?.destroy();
       stopAllLoops();
       cancelAnimationFrame(raf);
+      window.clearTimeout(nap);
       root.classList.remove('is-fighting');
       window.lenis?.start?.();
       for (const [target, type, fn, opt] of listeners) target.removeEventListener(type, fn, opt);
