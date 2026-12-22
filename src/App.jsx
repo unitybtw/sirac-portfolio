@@ -39,6 +39,8 @@ const NOVA_VIEWS = [
 function useLenis() {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    // a phone already scrolls smoothly; Lenis would hold every touch back to look at it first
+    if (window.matchMedia('(hover: none)').matches) return undefined;
 
     const lenis = new Lenis({
       lerp: 0.2, // settles in about a quarter of a second: smooth, but never behind the hand
@@ -171,7 +173,7 @@ function App() {
   useEffect(() => {
     const id = decodeURIComponent(window.location.hash.slice(1));
     const target = id && id !== 'top' && window.scrollY < 2 ? document.getElementById(id) : null;
-    target?.scrollIntoView();
+    target?.scrollIntoView({ behavior: 'instant' });
   }, []);
 
   useEffect(() => {

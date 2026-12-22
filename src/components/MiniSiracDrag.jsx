@@ -55,6 +55,7 @@ export default function MiniSiracDrag() {
         surfaceActive = false;
       }
     };
+    const touchOnly = matchMedia('(hover: none)').matches;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const wake = () => { if (!raf && !disposed && !document.hidden) raf = requestAnimationFrame(paint); };
     const loader = createAtlasLoader({
@@ -68,7 +69,7 @@ export default function MiniSiracDrag() {
     let idlePreload = 0;
     const receive = ({ detail }) => {
       targets.set(detail.source, detail.targets);
-      if (detail.targets.length && !idlePreload) {
+      if (detail.targets.length && !idlePreload && !touchOnly) {
         idlePreload = setTimeout(() => {
           if (window.requestIdleCallback) window.requestIdleCallback(preload, { timeout: 4000 });
           else preload();
@@ -103,7 +104,7 @@ export default function MiniSiracDrag() {
       }
     };
     const hoverMove = (event) => {
-      if (active?.held) return;
+      if (active?.held || event.pointerType === 'touch') return;
       if (!canGrab() && hit(event.clientX, event.clientY)) preload();
       if (!canGrab() || (!targets.size && !active && !parked.length) || document.documentElement?.classList.contains('is-fighting')) {
         setCursor(originalCursor);
@@ -113,7 +114,8 @@ export default function MiniSiracDrag() {
       setCursor(hovering ? 'grab' : originalCursor);
     };
     const down = (event) => {
-      if (event.button === 0 && !canGrab() && hit(event.clientX, event.clientY)) preload();
+      if (event.pointerType !== 'touch' && event.button === 0 && !canGrab() && hit(event.clientX, event.clientY)) preload();
+      if (event.pointerType === 'touch') return; // a finger on him is almost always scrolling the page
       if (event.button !== 0 || !canGrab() || active?.held) return;
       if (document.documentElement?.classList.contains('is-fighting')) return; // the mouse is a gun now
       if (event.target instanceof Element && event.target.closest('.mini-crew-controls')) return;

@@ -351,6 +351,7 @@ export default function GitHubCommitCrew({
     const loader = createAtlasLoader({
       files: { carry: ATLAS.carry.file, carryRelease: ATLAS.carryRelease.file },
       baseURL: import.meta.env.BASE_URL,
+      small: window.matchMedia('(max-width: 768px)').matches,
       onLoad: (name, img) => {
         images[name] = img;
         wake();

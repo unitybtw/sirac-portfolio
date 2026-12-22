@@ -137,6 +137,8 @@ export default function Knight() {
     let s = 2; // CSS pixels per sprite pixel
     let platforms = [];
     let raf = 0;
+    const BOX = 180;
+    const touch = window.matchMedia('(hover: none)').matches;
     let boxed = null; // on an ordinary page the canvas is a small window around him
     let nap = 0; // timer between looks while he kneels
     let rest = null; // where he settles when the page stops: { el, edge, x, tries, floor }
@@ -219,15 +221,18 @@ export default function Knight() {
     const resize = () => {
       if (isFightDisabledOnDevice() && fight.get().phase !== 'idle') stopFight();
       dpr = Math.min(2, window.devicePixelRatio || 1);
-      boxed = null;
-      canvas.style.cssText = '';
-      const rect = canvas.getBoundingClientRect();
+      // a phone resizes the window whenever its toolbar moves: the small canvas stays as it is
+      const rect = boxed ? { width: root.clientWidth, height: window.innerHeight } : canvas.getBoundingClientRect();
       vw = Math.round(rect.width) || window.innerWidth;
       vh = Math.round(rect.height) || window.innerHeight;
       cell = Math.max(2, Math.round((vw < 700 ? 1.5 : 2) * dpr));
       s = cell / dpr;
-      canvas.width = Math.round(vw * dpr);
-      canvas.height = Math.round(vh * dpr);
+      const cw = Math.round((boxed ? BOX : vw) * dpr);
+      const ch = Math.round((boxed ? BOX : vh) * dpr);
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
       platforms = readPlatforms();
     };
     const headerBottom = () => document.querySelector('.header')?.getBoundingClientRect().bottom || 56;
@@ -444,6 +449,12 @@ export default function Knight() {
       const b = band();
       const p = me.on;
       const resting = still > 0.45;
+      // on a phone he rides his line while the page moves, and catches up once it stops
+      if (touch && !resting) {
+        idle += dt;
+        me.state = scrollSpeed > 25 ? 'stand' : me.state === 'run' ? 'stand' : me.state;
+        return;
+      }
       const goal = me.y < b.top && (scrollDir > 0 || resting) ? 'down'
         : me.y > b.bottom && (scrollDir < 0 || resting) ? 'up'
         : null;
@@ -2498,7 +2509,6 @@ export default function Knight() {
 
     // A window-sized blended canvas is composited with the whole page on every frame. That is
     // the price of a fight; strolling, he gets a canvas just bigger than himself.
-    const BOX = 180;
     const fitSurface = () => {
       const small = phase === 'idle' && fight.get().phase === 'idle' && !me.eaten && !pl.active && !pageGone()
         && !blackholes.length && !blasts.length && !tracers.length && !shells.length && !grenades.length && !flames.length
@@ -2517,14 +2527,18 @@ export default function Knight() {
         boxed = { x: 0, y: 0, shown: true };
         canvas.width = Math.round(BOX * dpr);
         canvas.height = Math.round(BOX * dpr);
-        canvas.style.cssText = `inline-size:${BOX}px;block-size:${BOX}px;inset:0 auto auto 0`;
+        canvas.style.cssText = `inline-size:${BOX}px;block-size:${BOX}px;inset:0 auto auto 0;position:absolute`;
       }
-      boxed.x = Math.round(me.x - window.scrollX - BOX / 2);
-      boxed.y = Math.round(me.y - window.scrollY - BOX * 0.7);
-      const shown = me.placed && boxed.y < vh && boxed.y > -BOX;
+      // it lies on the page (never past its edges, which would stretch it), so it scrolls with
+      // his ledge by itself even while a phone scrolls ahead of the script
+      const px = clamp(Math.round(me.x - BOX / 2), 0, Math.max(0, root.clientWidth - BOX));
+      const py = clamp(Math.round(me.y - BOX * 0.7), 0, root.scrollHeight - BOX);
+      boxed.x = px - window.scrollX;
+      boxed.y = py - window.scrollY;
+      const shown = me.placed && boxed.y < vh * 1.5 && boxed.y > -BOX - vh * 0.5;
       if (shown !== boxed.shown) canvas.style.display = shown ? '' : 'none';
       boxed.shown = shown;
-      if (shown) canvas.style.transform = `translate3d(${boxed.x}px, ${boxed.y}px, 0)`;
+      if (shown) canvas.style.transform = `translate3d(${px}px, ${py}px, 0)`;
     };
 
     const draw = (now) => {
@@ -2706,7 +2720,7 @@ export default function Knight() {
 
     const update = (now, dt) => {
       frameCount++;
-      if (frameCount % (fightingNow() ? 4 : 30) === 0 && !pulling(now)) platforms = readPlatforms();
+      if (frameCount % (fightingNow() ? 4 : 30) === 0 && !pulling(now) && !(touch && scrollSpeed > 25)) platforms = readPlatforms();
       hudDodge(now);
       // a safety net: a knight with a broken position or health is put right, never left invisible
       if (fightingNow()) {
@@ -2777,7 +2791,7 @@ export default function Knight() {
         // In calm mode, if a long scroll leaves him off-screen, drop smoothly from above the top edge.
         if (phase === 'idle') {
           const sy = window.scrollY;
-          const farOffscreen = me.y < sy - vh * 0.6 || me.y > sy + vh * 1.35;
+          const farOffscreen = touch ? me.y < sy - (me.on ? 0 : 60) || me.y > sy + vh + 60 : me.y < sy - vh * 0.6 || me.y > sy + vh * 1.35;
           if (farOffscreen && still > 0.28) reenterFromTop();
         }
         // He never gets lost: off screen or stuck far away in a fight, he closes in or drops back in.

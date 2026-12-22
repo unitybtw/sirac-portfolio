@@ -43,20 +43,23 @@ export default function MiniSiracCompanions() {
     let rectDirty = true;
     let portraitRect = null;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    // The canvas is only as big as he is and is moved with a transform: a filtered layer
-    // the size of the window would be composited again on every scrolled frame.
+    // The canvas is only as big as he is and lies on the page, not on the window: it scrolls
+    // with the portrait by itself, even while a phone scrolls ahead of the script.
     const draw = (pose) => {
       const show = pose && images[pose.name];
       canvas.style.display = show ? 'block' : 'none';
       if (!show) { drawn = ''; return; }
+      canvas.style.position = 'absolute';
       const { name, frame, x, y, height } = pose;
       const img = images[name];
       const cfg = PLATES[name];
       const cw = img.naturalWidth ? img.naturalWidth / 16 : cfg.width;
       const ch = img.naturalHeight ? img.naturalHeight / 8 : cfg.height;
       const width = cw / ch * height;
-      canvas.style.transform = `translate3d(${Math.round(x) - PAD}px, ${Math.round(y) - PAD}px, 0)`;
-      const w = Math.ceil(width) + PAD * 2;
+      canvas.style.transform = `translate3d(${Math.round(x + (window.scrollX || 0)) - PAD}px, ${Math.round(y + (window.scrollY || 0)) - PAD}px, 0)`;
+      // cut off at the page's edge, so running out never makes the page wider
+      const w = Math.min(Math.ceil(width) + PAD * 2, (document.documentElement?.clientWidth || innerWidth) - Math.round(x) + PAD);
+      if (w <= 0) { canvas.style.display = 'none'; drawn = ''; return; }
       const h = Math.ceil(height) + PAD * 2;
       const key = `${name}:${frame}:${w}:${h}:${dpr}`;
       if (key === drawn) return;
@@ -84,6 +87,7 @@ export default function MiniSiracCompanions() {
     const loader = createAtlasLoader({
       files: Object.fromEntries(Object.entries(PLATES).map(([name, plate]) => [name, plate.file])),
       baseURL: import.meta.env.BASE_URL,
+      small: window.matchMedia('(max-width: 768px)').matches,
       onLoad: (name, image) => {
         images[name] = image;
         if (name === 'run' && heroReady) departureTime = departureTimeFor(seatedTime + LINGER);
@@ -178,7 +182,7 @@ export default function MiniSiracCompanions() {
 
       const nextTargets = [];
       if (pDraw) nextTargets.push(computePortraitTarget(pDraw.name, pDraw.x, pDraw.y, pDraw.height));
-      const drawKey = `${stageOpen ? 1 : 0}|${pDraw ? `${pDraw.name}:${pDraw.frame}:${Math.round(pDraw.x)}:${Math.round(pDraw.y)}:${pDraw.height}` : ''}`;
+      const drawKey = `${stageOpen ? 1 : 0}|${pDraw ? `${pDraw.name}:${pDraw.frame}:${Math.round(pDraw.x)}:${Math.round(pDraw.y + (window.scrollY || 0))}:${pDraw.height}` : ''}`;
 
       if (drawKey !== lastDrawKey) {
         lastDrawKey = drawKey;

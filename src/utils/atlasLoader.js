@@ -1,5 +1,6 @@
 // Optional character atlases retry transient errors without retrying every frame.
-export function createAtlasLoader({ files, baseURL, onLoad, createImage = () => new Image(), schedule = setTimeout, cancel = clearTimeout }) {
+// `small`: the phone-sized copies in small/, a third of the memory once decoded.
+export function createAtlasLoader({ files, baseURL, small = false, onLoad, createImage = () => new Image(), schedule = setTimeout, cancel = clearTimeout }) {
   const records = new Map();
   let disposed = false;
   const load = name => {
@@ -29,7 +30,7 @@ export function createAtlasLoader({ files, baseURL, onLoad, createImage = () => 
           onLoad(name, image);
         } catch { failed(); }
       };
-      image.src = `${baseURL}assets/mini-sirac/${files[name]}`;
+      image.src = `${baseURL}assets/mini-sirac/${small ? 'small/' : ''}${files[name]}`;
     };
     attempt();
   };

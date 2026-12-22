@@ -60,6 +60,7 @@ export default function MiniSiracCrew() {
     const loader = createAtlasLoader({
       files: Object.fromEntries(Object.entries(POSES).map(([k, v]) => [k, v.file])),
       baseURL: import.meta.env.BASE_URL,
+      small: window.matchMedia('(max-width: 768px)').matches,
       onLoad: (name, image) => { images[name] = image; },
     });
     const ready = () => Object.keys(POSES).every((k) => images[k]);
@@ -157,16 +158,24 @@ export default function MiniSiracCrew() {
       if (jobs.length) {
         // they only cross the label column, so the layer need not span the window
         const reach = Math.min(window.innerWidth, Math.ceil(Math.max(...jobs.map((j) => ink(j.el).right - j.lastShift + j.height * 1.5)) / 40) * 40);
-        if (!shown || ratio !== dpr || canvas.width !== Math.round(reach * ratio) || canvas.height !== Math.round(window.innerHeight * ratio)) {
+        // and it lies on the page around their labels, so it scrolls with them
+        const sy = window.scrollY;
+        const spots = jobs.map((j) => { const r = ink(j.el); return { t: r.top + sy - j.height * 2, b: r.bottom + sy + j.height * 2 }; });
+        const top = Math.max(0, Math.floor(Math.min(...spots.map((q) => q.t)) / 40) * 40);
+        const bottom = Math.min(root.scrollHeight, Math.ceil(Math.max(...spots.map((q) => q.b)) / 40) * 40);
+        if (!shown || ratio !== dpr || canvas.width !== Math.round(reach * ratio) || canvas.height !== Math.round((bottom - top) * ratio)) {
           dpr = ratio;
           canvas.style.display = 'block';
           canvas.style.width = `${reach}px`;
           canvas.width = Math.round(reach * dpr);
-          canvas.height = Math.round(window.innerHeight * dpr);
+          canvas.height = Math.round((bottom - top) * dpr);
+          canvas.style.height = `${bottom - top}px`;
           shown = true;
         }
+        canvas.style.top = `${top}px`;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        ctx.clearRect(0, 0, reach, bottom - top);
+        ctx.translate(0, sy - top); // below, everything is measured from the window
       }
       const targets = [];
       const stop = fighting();

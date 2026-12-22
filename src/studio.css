@@ -74,6 +74,8 @@ html {
 
 /* anchors stop below the fixed header; the browser and Lenis both read this */
 html { scroll-padding-top: 60px; }
+/* touch screens scroll natively, without Lenis */
+@media (hover: none) and (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 [tabindex='-1']:focus { outline: none; }
 
 html.lenis,
@@ -336,7 +338,7 @@ html[data-theme='dark'] .mini-sirac-layer,
 html[data-theme='dark'] .mini-sirac-companions {
   filter: grayscale(1) brightness(2.6) contrast(0.95);
 }
-.mini-sirac-layer { display: none; } /* shown by the script while someone is walking */
+.mini-sirac-layer { display: none; position: absolute; inset: 0 auto auto 0; } /* shown by the script while someone is walking */
 .section-label[data-crew] { will-change: transform; }
 html.is-fighting .mini-sirac-layer,
 html.is-fighting .mini-sirac-companions { visibility: hidden; }
@@ -1202,12 +1204,14 @@ html::after {
   block-size: 8vh;
   background: #000;
   pointer-events: none;
-  transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1);
+  /* hidden, not just parked past the edge: a phone's shrinking toolbar uncovers what waits there */
+  visibility: hidden;
+  transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1), visibility 0s 0.7s;
 }
 html::before { top: 0; transform: translateY(-101%); }
 html::after { bottom: 0; transform: translateY(101%); }
 html.bh-cinema::before,
-html.bh-cinema::after { transform: none; }
+html.bh-cinema::after { transform: none; visibility: visible; transition-delay: 0s; }
 
 .bh-fx {
   position: fixed;
