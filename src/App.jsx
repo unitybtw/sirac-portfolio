@@ -5,6 +5,8 @@ import MiniSiracCompanions from './components/MiniSiracCompanions';
 import MiniSiracDrag from './components/MiniSiracDrag';
 import ThemeSwitch from './components/ThemeSwitch';
 import LangSwitch from './components/LangSwitch';
+import Skills from './components/Skills';
+import PixelScene from './components/PixelScene';
 import { flipText } from './lib/textFlip';
 import React, { useEffect, useRef, useState, useCallback, Suspense } from 'react';
 import Lenis from 'lenis';
@@ -467,20 +469,7 @@ function App() {
                 ? 'İstanbul Kültür Üniversitesi’nde Dijital Oyun Tasarımı okuyorum. Fizik tabanlı karakter kontrolcüleri ve 3D oynanış sistemleri kuruyorum; oyunların dışında açık kaynak bir tarayıcı ve macOS araçları yazıyorum.'
                 : 'I study Digital Game Design at Istanbul Kultur University. I build physics-driven character controllers and 3D gameplay systems, and outside games I write an open-source browser and macOS utilities.'}
             </p>
-            <div className="skills">
-              <div>
-                <h3 className="skills-title">{tr ? 'Oyun' : 'Games'}</h3>
-                <ul><li>Unity 3D</li><li>C#</li><li>URP</li><li>Blender</li></ul>
-              </div>
-              <div>
-                <h3 className="skills-title">{tr ? 'Yazılım' : 'Software'}</h3>
-                <ul><li>TypeScript</li><li>React</li><li>Electron</li><li>Swift</li></ul>
-              </div>
-              <div>
-                <h3 className="skills-title">{tr ? 'Web ve grafik' : 'Web and graphics'}</h3>
-                <ul><li>WebGPU</li><li>WebGL</li><li>WebAssembly</li><li>Vite</li></ul>
-              </div>
-            </div>
+            <Skills tr={tr} />
           </div>
         </section>
 
@@ -513,6 +502,7 @@ function App() {
                   {m.arcade ? (
                     <button type="button" className="table-row" id="arcade" onClick={() => openArcade(null)} onMouseEnter={preloadArcade}>
                       <span className="table-main">{m.name}</span>
+                      <PixelScene scene={m.id} />
                       <span className="table-aside">{m.kind}</span>
                       <span className="table-aside hide-sm">{m.stack}</span>
                       <span className="table-go">{tr ? 'Aç' : 'Open'}</span>
@@ -520,6 +510,7 @@ function App() {
                   ) : (
                     <a className="table-row" href={m.url} target="_blank" rel="noopener noreferrer">
                       <span className="table-main">{m.name}</span>
+                      <PixelScene scene={m.id} />
                       <span className="table-aside">{m.kind}</span>
                       <span className="table-aside hide-sm">{m.stack}</span>
                       <span className="table-go"><ArrowUpRight size={16} aria-label={tr ? 'GitHub’da aç' : 'Open on GitHub'} /></span>
