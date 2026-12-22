@@ -155,9 +155,13 @@ export default function MiniSiracCrew() {
       last = now;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       if (jobs.length) {
-        if (!shown || ratio !== dpr || canvas.width !== Math.round(window.innerWidth * ratio)) {
+        // they only cross the label column, so the layer need not span the window
+        const reach = Math.min(window.innerWidth, Math.ceil(Math.max(...jobs.map((j) => ink(j.el).right - j.lastShift + j.height * 1.5)) / 40) * 40);
+        if (!shown || ratio !== dpr || canvas.width !== Math.round(reach * ratio) || canvas.height !== Math.round(window.innerHeight * ratio)) {
           dpr = ratio;
-          canvas.width = Math.round(window.innerWidth * dpr);
+          canvas.style.display = 'block';
+          canvas.style.width = `${reach}px`;
+          canvas.width = Math.round(reach * dpr);
           canvas.height = Math.round(window.innerHeight * dpr);
           shown = true;
         }
@@ -253,6 +257,7 @@ export default function MiniSiracCrew() {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           canvas.width = 1;
           canvas.height = 1;
+          canvas.style.display = 'none';
           shown = false;
         }
       }

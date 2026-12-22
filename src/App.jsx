@@ -1,8 +1,11 @@
+import { flushSync } from 'react-dom';
 import CvButton from './components/CvButton';
 import MiniSiracCrew from './components/MiniSiracCrew';
 import MiniSiracCompanions from './components/MiniSiracCompanions';
 import MiniSiracDrag from './components/MiniSiracDrag';
 import ThemeSwitch from './components/ThemeSwitch';
+import LangSwitch from './components/LangSwitch';
+import { flipText } from './lib/textFlip';
 import React, { useEffect, useRef, useState, useCallback, Suspense } from 'react';
 import Lenis from 'lenis';
 import { useTranslation } from 'react-i18next';
@@ -36,12 +39,10 @@ function useLenis() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
 
     const lenis = new Lenis({
-      duration: 1.05,
-      easing: (x) => Math.min(1, 1.001 - Math.pow(2, -10 * x)),
+      lerp: 0.2, // settles in about a quarter of a second: smooth, but never behind the hand
       orientation: 'vertical',
       gestureOrientation: 'vertical',
       smoothWheel: true,
-      wheelMultiplier: 0.95,
       smoothTouch: false,
       touchMultiplier: 1.8,
     });
@@ -149,9 +150,9 @@ function App() {
     import('./components/ArcadeModal');
   }, []);
 
-  const toggleLanguage = () => {
+  const toggleLanguage = (origin) => {
     const nextLang = tr ? 'en' : 'tr';
-    i18n.changeLanguage(nextLang);
+    flipText(() => flushSync(() => { i18n.changeLanguage(nextLang); }), origin);
     try { localStorage.setItem('lang', nextLang); } catch { /* storage blocked: the choice lasts for this visit */ }
   };
 
@@ -415,9 +416,7 @@ function App() {
           <a href="#experience" className="nav-link hide-sm">{tr ? 'Deneyim' : 'Experience'}</a>
           <a href="#contact" className="nav-link">{tr ? 'İletişim' : 'Contact'}</a>
           <ThemeSwitch theme={theme} onToggle={toggleTheme} tr={tr} />
-          <button type="button" className="nav-link" onClick={toggleLanguage} aria-label={tr ? 'Switch to English' : 'Türkçeye geç'} lang={tr ? 'en' : 'tr'}>
-            {tr ? 'EN' : 'TR'}
-          </button>
+          <LangSwitch tr={tr} onToggle={toggleLanguage} />
           <CvButton href={`${baseUrl}cv.pdf`} tr={tr} />
         </nav>
       </header>

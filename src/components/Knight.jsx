@@ -137,6 +137,7 @@ export default function Knight() {
     let s = 2; // CSS pixels per sprite pixel
     let platforms = [];
     let raf = 0;
+    let boxed = null; // on an ordinary page the canvas is a small window around him
     let nap = 0; // timer between looks while he kneels
     let rest = null; // where he settles when the page stops: { el, edge, x, tries, floor }
     let clockOffset = 0; // the game clock runs ahead of the page's when a dev simulation fast-forwards it
@@ -218,6 +219,8 @@ export default function Knight() {
     const resize = () => {
       if (isFightDisabledOnDevice() && fight.get().phase !== 'idle') stopFight();
       dpr = Math.min(2, window.devicePixelRatio || 1);
+      boxed = null;
+      canvas.style.cssText = '';
       const rect = canvas.getBoundingClientRect();
       vw = Math.round(rect.width) || window.innerWidth;
       vh = Math.round(rect.height) || window.innerHeight;
@@ -2493,9 +2496,45 @@ export default function Knight() {
       ctx.restore();
     };
 
+    // A window-sized blended canvas is composited with the whole page on every frame. That is
+    // the price of a fight; strolling, he gets a canvas just bigger than himself.
+    const BOX = 180;
+    const fitSurface = () => {
+      const small = phase === 'idle' && fight.get().phase === 'idle' && !me.eaten && !pl.active && !pageGone()
+        && !blackholes.length && !blasts.length && !tracers.length && !shells.length && !grenades.length && !flames.length
+        && !rockets.length && !arrows.length && !discs.length && !bolts.length && !daggers.length && !swords.length
+        && !waves.length && !quakes.length && !reflected.length && performance.now() + clockOffset > hitMark.until;
+      if (!small) {
+        if (boxed) {
+          boxed = null;
+          canvas.style.cssText = '';
+          canvas.width = Math.round(vw * dpr);
+          canvas.height = Math.round(vh * dpr);
+        }
+        return;
+      }
+      if (!boxed) {
+        boxed = { x: 0, y: 0, shown: true };
+        canvas.width = Math.round(BOX * dpr);
+        canvas.height = Math.round(BOX * dpr);
+        canvas.style.cssText = `inline-size:${BOX}px;block-size:${BOX}px;inset:0 auto auto 0`;
+      }
+      boxed.x = Math.round(me.x - window.scrollX - BOX / 2);
+      boxed.y = Math.round(me.y - window.scrollY - BOX * 0.7);
+      const shown = me.placed && boxed.y < vh && boxed.y > -BOX;
+      if (shown !== boxed.shown) canvas.style.display = shown ? '' : 'none';
+      boxed.shown = shown;
+      if (shown) canvas.style.transform = `translate3d(${boxed.x}px, ${boxed.y}px, 0)`;
+    };
+
     const draw = (now) => {
+      fitSurface();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (boxed) {
+        if (!boxed.shown) return;
+        ctx.translate(-Math.round(boxed.x * dpr), -Math.round(boxed.y * dpr));
+      }
       ctx.fillStyle = '#fff';
       const sy = window.scrollY;
       const quiver = shake > 0 ? Math.round((Math.random() - 0.5) * 6 * shake * 10) / 10 : 0;

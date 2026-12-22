@@ -14,6 +14,7 @@ const MATRIX_TOP = 18;  // 18px months row
 const MATRIX_HEIGHT = 7 * ROW_STEP - 3; // 95px
 const RUNWAY_HEIGHT = 68;
 const CHAR_HEIGHT = 64;
+const FRAME = 1000 / 30; // the footage is 24 fps; drawing it at 60 or 120 only costs battery
 
 function easeOutBack(t) {
   const c1 = 1.70158;
@@ -67,6 +68,7 @@ export default function GitHubCommitCrew({
     let raf = 0;
     let lastTime = 0;
     let elapsed = 0;
+    let onScreen = false;
     const images = {};
     const deliveredSet = new Set();
     const flyingBlocks = [];
@@ -107,12 +109,8 @@ export default function GitHubCommitCrew({
     canvas.width = Math.ceil(gridWidth * dpr);
     canvas.height = Math.ceil(totalHeight * dpr);
 
-    const drawRoundedRect = (x, y, size, radius, fill, glowAlpha = 0) => {
+    const drawRoundedRect = (x, y, size, radius, fill) => {
       ctx.save();
-      if (glowAlpha > 0) {
-        ctx.shadowColor = fill;
-        ctx.shadowBlur = 10 * glowAlpha;
-      }
       ctx.fillStyle = fill;
       ctx.beginPath();
       ctx.roundRect(x, y, size, size, radius);
@@ -186,12 +184,16 @@ export default function GitHubCommitCrew({
     const tick = (now) => {
       raf = 0;
       if (disposed) return;
-      if (document.hidden || pausedRef.current) {
+      if (document.hidden || !onScreen || pausedRef.current) {
         lastTime = 0;
         return;
       }
       if (!images.carry || !images.carryRelease) return;
 
+      if (lastTime && now - lastTime < FRAME - 4) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 0.016;
       lastTime = now;
       elapsed += dt;
@@ -259,8 +261,7 @@ export default function GitHubCommitCrew({
                 handPos.handY - SQUARE_SIZE - 1,
                 SQUARE_SIZE,
                 2.5,
-                w.color,
-                0.85
+                w.color
               );
             }
           }
@@ -309,7 +310,7 @@ export default function GitHubCommitCrew({
         const by = b.startY + (b.endY - b.startY) * p - arc;
         const scale = b.t > 0.7 ? 1 + (easeOutBack((b.t - 0.7) / 0.3) - 1) * 0.2 : 1.06;
         const size = SQUARE_SIZE * scale;
-        drawRoundedRect(bx - (size - SQUARE_SIZE) / 2, by - (size - SQUARE_SIZE) / 2, size, 2.5, b.color, 1);
+        drawRoundedRect(bx - (size - SQUARE_SIZE) / 2, by - (size - SQUARE_SIZE) / 2, size, 2.5, b.color);
       }
 
       // Draw crisp arrival pulse rings when squares lock into place
@@ -341,7 +342,7 @@ export default function GitHubCommitCrew({
     };
 
     const wake = () => {
-      if (!raf && !disposed && !document.hidden && !pausedRef.current && images.carry && images.carryRelease) {
+      if (!raf && !disposed && !document.hidden && onScreen && !pausedRef.current && images.carry && images.carryRelease) {
         raf = requestAnimationFrame(tick);
       }
     };
@@ -368,12 +369,18 @@ export default function GitHubCommitCrew({
       if (!document.hidden) wake();
     };
     document.addEventListener('visibilitychange', onVisibility);
+    const seen = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      wake();
+    });
+    seen.observe(canvas);
 
     return () => {
       disposed = true;
       wakeRef.current = () => {};
       cancelAnimationFrame(raf);
       loader.dispose();
+      seen.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [active, gridWidth, targets, palette, runId, totalHeight, groundY]);

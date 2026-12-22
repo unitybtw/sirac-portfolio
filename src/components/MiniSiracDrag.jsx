@@ -37,6 +37,7 @@ export default function MiniSiracDrag() {
       }
     };
     const ensureSurface = (needed) => {
+      canvas.style.display = needed ? 'block' : 'none';
       if (needed) {
         dpr = Math.min(devicePixelRatio || 1, 2);
         const w = innerWidth * dpr;

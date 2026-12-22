@@ -12,6 +12,7 @@ const PLATES = {
 // Real Flow footage; the invisible ledge is anchored to the portrait's top edge.
 // he scrolls his phone on the portrait a while before he gets up and runs off
 const LINGER = 20;
+const PAD = 3; // room for the rim of light
 
 export default function MiniSiracCompanions() {
   const canvasRef = useRef(null);
@@ -36,35 +37,41 @@ export default function MiniSiracCompanions() {
     let dpr = 1;
     let lastDrawKey = '';
     let lastTargetsKey = '';
-    let dirtyBoxes = [];
-    let fullClearNeeded = true;
+    let drawn = '';
     let stageOpen = false;
     let curtainOpen = false;
     let rectDirty = true;
     let portraitRect = null;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const clearPrevious = () => {
-      if (fullClearNeeded) {
-        ctx.clearRect(0, 0, innerWidth, innerHeight);
-        fullClearNeeded = false;
-        dirtyBoxes = [];
-        return;
-      }
-      for (const box of dirtyBoxes) ctx.clearRect(box.x, box.y, box.w, box.h);
-      dirtyBoxes = [];
-    };
-    const draw = (name, frame, x, y, height) => {
-      if (!images[name]) return;
-      const id = 'portrait-companion';
-      if (removed.has(id)) return;
-      if (id === 'portrait-companion') { canvas.dataset.portraitPlate = name; canvas.dataset.portraitFrame = String(frame); }
+    // The canvas is only as big as he is and is moved with a transform: a filtered layer
+    // the size of the window would be composited again on every scrolled frame.
+    const draw = (pose) => {
+      const show = pose && images[pose.name];
+      canvas.style.display = show ? 'block' : 'none';
+      if (!show) { drawn = ''; return; }
+      const { name, frame, x, y, height } = pose;
       const img = images[name];
       const cfg = PLATES[name];
       const cw = img.naturalWidth ? img.naturalWidth / 16 : cfg.width;
       const ch = img.naturalHeight ? img.naturalHeight / 8 : cfg.height;
       const width = cw / ch * height;
-      dirtyBoxes.push({ x: Math.floor(x) - 2, y: Math.floor(y) - 2, w: Math.ceil(width) + 4, h: Math.ceil(height) + 4 });
-      ctx.drawImage(img, frame % 16 * cw, Math.floor(frame / 16) * ch, cw, ch, x, y, width, height);
+      canvas.style.transform = `translate3d(${Math.round(x) - PAD}px, ${Math.round(y) - PAD}px, 0)`;
+      const w = Math.ceil(width) + PAD * 2;
+      const h = Math.ceil(height) + PAD * 2;
+      const key = `${name}:${frame}:${w}:${h}:${dpr}`;
+      if (key === drawn) return;
+      drawn = key;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
+      }
+      canvas.dataset.portraitPlate = name;
+      canvas.dataset.portraitFrame = String(frame);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(img, frame % 16 * cw, Math.floor(frame / 16) * ch, cw, ch, PAD, PAD, width, height);
     };
     const computePortraitTarget = (name, x, y, height) => {
       const cfg = PLATES[name];
@@ -90,10 +97,7 @@ export default function MiniSiracCompanions() {
     const resize = () => {
       measureHeader();
       dpr = Math.min(devicePixelRatio || 1, 2);
-      canvas.width = innerWidth * dpr;
-      canvas.height = innerHeight * dpr;
       rectDirty = true;
-      fullClearNeeded = true;
       lastDrawKey = '';
       wake();
     };
@@ -113,7 +117,6 @@ export default function MiniSiracCompanions() {
       heroDone = false;
       departureTime = Infinity;
       rectDirty = true;
-      fullClearNeeded = true;
       lastDrawKey = '';
       wake();
     };
@@ -177,11 +180,9 @@ export default function MiniSiracCompanions() {
       if (pDraw) nextTargets.push(computePortraitTarget(pDraw.name, pDraw.x, pDraw.y, pDraw.height));
       const drawKey = `${stageOpen ? 1 : 0}|${pDraw ? `${pDraw.name}:${pDraw.frame}:${Math.round(pDraw.x)}:${Math.round(pDraw.y)}:${pDraw.height}` : ''}`;
 
-      if (drawKey !== lastDrawKey || fullClearNeeded) {
+      if (drawKey !== lastDrawKey) {
         lastDrawKey = drawKey;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        clearPrevious();
-        if (pDraw) draw(pDraw.name, pDraw.frame, pDraw.x, pDraw.y, pDraw.height);
+        draw(pDraw);
       }
 
       hitTargets = nextTargets;

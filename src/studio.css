@@ -334,12 +334,63 @@ img { display: block; max-inline-size: 100%; block-size: auto; }
 /* on the dark page his black suit would vanish: lift it and rim him in light */
 html[data-theme='dark'] .mini-sirac-layer,
 html[data-theme='dark'] .mini-sirac-companions {
-  filter: grayscale(1) brightness(1.9) contrast(0.95)
-    drop-shadow(0 0 0.6px rgb(255 255 255 / 0.95)) drop-shadow(0 0 0.6px rgb(255 255 255 / 0.5));
+  filter: grayscale(1) brightness(2.6) contrast(0.95);
 }
+.mini-sirac-layer { display: none; } /* shown by the script while someone is walking */
 .section-label[data-crew] { will-change: transform; }
 html.is-fighting .mini-sirac-layer,
 html.is-fighting .mini-sirac-companions { visibility: hidden; }
+
+/* The language switch: two split-flap tiles (LangSwitch.jsx). */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-block-size: 40px;
+  padding-inline: 4px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.flap {
+  position: relative;
+  inline-size: 17px;
+  block-size: 24px;
+  perspective: 90px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 24px;
+  text-align: center;
+}
+.leaf {
+  position: absolute;
+  inset-inline: 0;
+  block-size: 12px;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--bg);
+  backface-visibility: hidden;
+}
+.leaf-top { inset-block-start: 0; block-size: 11.5px; transform-origin: 50% 100%; }
+.leaf-bottom { inset-block-end: 0; block-size: 11.5px; line-height: 0; transform-origin: 50% 0; }
+.leaf-front { transition: transform 0.25s var(--ease); }
+.leaf-back { transform: rotateX(90deg); }
+@media (max-width: 480px) {
+  .lang-switch { padding-inline: 0; }
+  .flap { inline-size: 14px; font-size: 0.75rem; }
+}
+@media (hover: hover) {
+  .lang-switch:hover .leaf-front { transform: rotateX(-38deg); }
+  .lang-switch:hover .flap:nth-child(2) .leaf-front { transition-delay: 0.06s; }
+}
+/* the page's text turning over with it (lib/textFlip.js drives each block) */
+html.transition-lang::view-transition { pointer-events: none; }
+html.transition-lang::view-transition-old(*),
+html.transition-lang::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
+html.transition-lang::view-transition-old(*) { opacity: 0; }
+/* the two languages differ in width: each keeps its own size instead of being stretched to the other's */
+html.transition-lang::view-transition-old(*),
+html.transition-lang::view-transition-new(*) { inline-size: auto; block-size: auto; }
+html.transition-lang::view-transition-group(*) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1); }
 
 /* The theme switch: a 1-bit pixel track, sun by day, moon by night. */
 .theme-switch {
@@ -805,12 +856,14 @@ html.transition-theme::view-transition-new(root) { z-index: 2; }
 .activity-band-wrap .gh-crew-control-btn,
 .activity-band-wrap .gh-day { border-radius: 0; }
 /* black and white until you point at it, like the project pictures */
-.activity-band-wrap .gh-heatmap-card { filter: grayscale(1); transition: filter 0.6s var(--ease); }
-.activity-band-wrap .gh-heatmap-card:hover,
-.activity-band-wrap .gh-heatmap-card:focus-within { filter: grayscale(0); }
+.activity-band-wrap .gh-heatmap-card :is(.gh-weeks-row, .gh-legend-swatch) { filter: grayscale(1); transition: filter 0.6s var(--ease); }
+.activity-band-wrap .gh-heatmap-card .gh-crew-canvas { filter: grayscale(1); }
+.activity-band-wrap .gh-heatmap-card:hover :is(.gh-weeks-row, .gh-legend-swatch),
+.activity-band-wrap .gh-heatmap-card:focus-within :is(.gh-weeks-row, .gh-legend-swatch) { filter: grayscale(0); }
+.activity-band-wrap .gh-heatmap-card:hover .gh-crew-canvas { filter: none; }
 /* the crew's black suits vanish on the dark page: rim them in light */
 html[data-theme='dark'] .activity-band-wrap .gh-crew-canvas {
-  filter: brightness(1.7) drop-shadow(0 0 0.6px rgb(255 255 255 / 0.95)) drop-shadow(0 0 0.6px rgb(255 255 255 / 0.5));
+  filter: grayscale(1) brightness(2.6);
 }
 
 /* ── Games band: always black, lit by the lantern canvas ───────── */
