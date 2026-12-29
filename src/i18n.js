@@ -1,7 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-const LINKEDIN_URL = 'https://www.linkedin.com/in/sira%C3%A7-g%C3%B6ktu%C4%9F-%C5%9Fim%C5%9Fek-a5a7a735a';
+const LINKEDIN_URL = 'https://www.linkedin.com/in/sirac-simsek';
 
 export { LINKEDIN_URL };
 
