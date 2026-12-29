@@ -421,7 +421,7 @@ function App() {
           <a href="#contact" className="nav-link">{tr ? 'İletişim' : 'Contact'}</a>
           <ThemeSwitch theme={theme} onToggle={toggleTheme} tr={tr} />
           <LangSwitch tr={tr} onToggle={toggleLanguage} />
-          <CvButton href={`${baseUrl}cv.pdf`} tr={tr} />
+          <CvButton href={`${baseUrl}${tr ? 'cv-tr.pdf' : 'cv.pdf'}`} tr={tr} />
         </nav>
       </header>
 
@@ -573,7 +573,7 @@ function App() {
             <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer" className="link">LinkedIn<ArrowUpRight size={14} aria-hidden="true" /></a>
             <a href="https://github.com/unitybtw" target="_blank" rel="noopener noreferrer" className="link">GitHub<ArrowUpRight size={14} aria-hidden="true" /></a>
             <a href="https://unitybtw.itch.io" target="_blank" rel="noopener noreferrer" className="link">itch.io<ArrowUpRight size={14} aria-hidden="true" /></a>
-            <a href={`${baseUrl}cv.pdf`} target="_blank" rel="noopener noreferrer" className="link">{tr ? 'CV (PDF)' : 'Résumé (PDF)'}<ArrowUpRight size={14} aria-hidden="true" /></a>
+            <a href={`${baseUrl}${tr ? 'cv-tr.pdf' : 'cv.pdf'}`} target="_blank" rel="noopener noreferrer" className="link">{tr ? 'CV (PDF)' : 'Résumé (PDF)'}<ArrowUpRight size={14} aria-hidden="true" /></a>
           </div>
 
           <form onSubmit={handleFormSubmit} className="form">
